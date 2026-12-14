@@ -13,6 +13,7 @@ const buttons=(entry,time)=>{
  const button=(action,icon,label,disabled=false)=>`<button type="button" data-countdown-action="${action}" data-countdown-id="${entry.id}" aria-label="${esc(label)}" data-tooltip="${esc(label)}" ${disabled?'disabled':''}><i class="fa-solid ${icon}" inert></i></button>`;
  const phaseButtons=entry.mode==='phases'&&entry.visible?button('advance','fa-minus','Eine Phase abschließen',!remaining)+button('increase','fa-plus','Eine Phase hinzufügen'):null;
  return(phaseButtons??(!entry.visible||entry.mode==='time'&&!entry.running||!remaining?button('start','fa-play',!entry.visible?'Starten':remaining?'Fortsetzen':'Neu starten'):button('pause','fa-pause','Pausieren')))+
+ (entry.mode==='time'?button('adjustTime','fa-plus-minus','Zeit hinzufügen / abziehen'):'')+
  (entry.visible?button('hide','fa-eye-slash','Ausblenden und pausieren'):'')+button('reset','fa-rotate-left','Zurücksetzen und ausblenden')+button('edit','fa-pen','Bearbeiten')+button('delete','fa-trash','Löschen');
 };
 function viewCard(entry,time,{manage=false}={}){
@@ -67,6 +68,21 @@ async function editEntry(entry){
  ok:{label:'Speichern',callback:(_event,button)=>{const f=button.form.elements,mode=f.namedItem('mode').value;return countdownConfig({title:f.namedItem('title').value,mode,limit:mode==='phases'?f.namedItem('phases').valueAsNumber:f.namedItem('hours').valueAsNumber*3600+f.namedItem('minutes').valueAsNumber*60+f.namedItem('seconds').valueAsNumber});}}});
  if(result)await command(entry?'edit':'create',{...result,id:entry?.id??foundry.utils.randomID(),...(entry?{revision:entry.revision}:{})});
 }
+async function adjustTime(entry){
+ if(!game.user.isGM||entry.mode!=='time')return;
+ const duration=(_event,button,sign)=>{
+  const fields=button.form.elements;
+  const seconds=fields.namedItem('hours').valueAsNumber*3600+fields.namedItem('minutes').valueAsNumber*60+fields.namedItem('seconds').valueAsNumber;
+  if(!Number.isSafeInteger(seconds)||seconds<=0||seconds>359999)throw new Error('Bitte eine Dauer größer als null eingeben.');
+  return sign*seconds;
+ };
+ const seconds=await DialogV2.wait({classes:[...SYSTEM_DIALOG_CLASSES,'uq-countdown-time-adjust'],window:{title:'Zeit anpassen · '+entry.title},position:{width:480},modal:true,rejectClose:false,
+  content:`<div><div class="uq-countdown-duration">${[['hours','Stunden',0,99],['minutes','Minuten',1,59],['seconds','Sekunden',0,59]].map(([name,label,value,max])=>`<label>${label}<input type="number" name="${name}" min="0" max="${max}" step="1" value="${value}" required></label>`).join('')}</div><p>Lauf-/Pausezustand und Sichtbarkeit bleiben erhalten. Die Restzeit kann nicht unter null fallen; der Startwert für Zurücksetzen bleibt unverändert.</p></div>`,
+  buttons:[{action:'add',label:'Hinzufügen',icon:'fa-solid fa-plus',callback:(event,button)=>duration(event,button,1)},
+   {action:'subtract',label:'Abziehen',icon:'fa-solid fa-minus',callback:(event,button)=>duration(event,button,-1)},
+   {action:'cancel',label:'Abbrechen',type:'button',default:true,callback:()=>null}]});
+ if(typeof seconds==='number')await command('adjustTime',{id:entry.id,seconds});
+}
 async function handleAction(event){
  const button=event.target.closest('[data-countdown-action]');if(!button||!game.user.isGM||button.disabled)return;
  event.preventDefault();button.disabled=true;
@@ -76,6 +92,7 @@ async function handleAction(event){
   else{
    const entry=read().entries.find(entry=>entry.id===button.dataset.countdownId);if(!entry)return;
    if(action==='edit')await editEntry(structuredClone(entry));
+   else if(action==='adjustTime')await adjustTime(entry);
    else if(action==='reset'){
     const confirmed=await DialogV2.confirm({classes:SYSTEM_DIALOG_CLASSES,window:{title:'Countdown zurücksetzen'},content:`<p>„${esc(entry.title)}“ wirklich auf den Anfangswert zurücksetzen und ausblenden?</p><p>Der aktuelle Fortschritt geht dabei verloren.</p>`,yes:{label:'Zurücksetzen',default:false},no:{label:'Abbrechen',default:true},modal:true,rejectClose:false});
     if(confirmed)await command(action,{id:entry.id,revision:entry.revision});

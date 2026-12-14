@@ -40,6 +40,13 @@ export function changeCountdown(entries,action,payload,now){
   case 'pause':old.remaining=remaining;old.running=false;old.deadline=null;break;
   case 'hide':old.remaining=remaining;old.visible=false;old.running=false;old.deadline=null;break;
   case 'reset':old.remaining=initial;old.visible=false;old.running=false;old.deadline=null;break;
+  case 'adjustTime':{
+   if(old.mode!=='time')throw new Error('Zeitkorrekturen sind nur bei Echtzeit-Countdowns möglich.');
+   if(!Number.isSafeInteger(payload.seconds)||!payload.seconds||Math.abs(payload.seconds)>359999)throw new Error('Bitte eine Zeitkorrektur größer als null und bis 99:59:59 eingeben.');
+   const adjusted=Math.max(0,remaining+payload.seconds*1000);
+   if(!Number.isFinite(adjusted)||adjusted>Number.MAX_SAFE_INTEGER)throw new Error('Die Restzeit ist zu groß.');
+   old.remaining=adjusted;old.deadline=old.running?now+adjusted:null;break;
+  }
   case 'advance':if(old.mode!=='phases'||!old.visible)throw new Error('Bitte zuerst einen Phasen-Countdown starten.');old.remaining=Math.max(0,remaining-1);break;
   case 'increase':
    if(old.mode!=='phases'||!old.visible)throw new Error('Bitte zuerst einen Phasen-Countdown starten.');

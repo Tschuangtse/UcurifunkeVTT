@@ -18,6 +18,8 @@ Die Spielleitung öffnet über die **Sanduhr** in der linken Systemleiste oder �
 
 Neu angelegte Einträge bleiben zunächst verborgen. Erst **Starten** blendet sie oben rechts bei allen Benutzern ein. Spieler sehen ausschließlich Titel, Restwert und Status, ohne Verwaltungsbuttons. Die Spielleitung kann Phasen mit Minus abschließen oder mit Plus hinzufügen, Zeit-Countdowns pausieren/fortsetzen, Einträge bearbeiten, löschen, ausblenden oder zurücksetzen. Ausblenden pausiert einen Timer und erhält seinen Fortschritt; Zurücksetzen verlangt eine Bestätigung, stellt den Anfangswert wieder her und blendet den Eintrag aus. Abbrechen ist vorausgewählt. Das Plus funktioniert auch bei null und über den ursprünglichen Startwert hinaus; der Startwert für Zurücksetzen bleibt dabei erhalten. Änderungen an Art oder Anfangswert setzen ebenfalls zurück; reine Titeländerungen behalten den Fortschritt.
 
+Über **± Zeit hinzufügen / abziehen** lassen sich Echtzeit-Timer um frei wählbare Stunden, Minuten und Sekunden korrigieren, auch während des Laufens oder im pausierten Zustand. Lauf-/Pausezustand und Sichtbarkeit bleiben erhalten; die Restzeit fällt nicht unter null. Der ursprüngliche Startwert für Zurücksetzen wird dabei nicht verändert.
+
 Echtzeit-Timer verwenden die gemeinsame Serverzeit und laufen unabhängig von Kampfticks und Foundrys Spielpause. Neuladen setzt laufende Timer nicht zurück. Abgelaufene bzw. abgeschlossene Einträge bleiben bei null sichtbar, bis die Spielleitung sie ausblendet, neu startet oder löscht. Alle Verwaltungsaktionen werden über die gemeinsame SL-Warteschlange abgearbeitet.
 
 ## Token-Radialmenü
