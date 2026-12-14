@@ -20,7 +20,7 @@ Neu angelegte Einträge bleiben zunächst verborgen. Erst **Starten** blendet si
 
 Über **± Zeit hinzufügen / abziehen** lassen sich Echtzeit-Timer um frei wählbare Stunden, Minuten und Sekunden korrigieren, auch während des Laufens oder im pausierten Zustand. Lauf-/Pausezustand und Sichtbarkeit bleiben erhalten; die Restzeit fällt nicht unter null. Der ursprüngliche Startwert für Zurücksetzen wird dabei nicht verändert.
 
-Echtzeit-Timer verwenden die gemeinsame Serverzeit und laufen unabhängig von Kampfticks und Foundrys Spielpause. Neuladen setzt laufende Timer nicht zurück. Abgelaufene bzw. abgeschlossene Einträge bleiben bei null sichtbar, bis die Spielleitung sie ausblendet, neu startet oder löscht. Alle Verwaltungsaktionen werden über die gemeinsame SL-Warteschlange abgearbeitet.
+Echtzeit-Timer speichern einen festen UTC-Endzeitpunkt und gleichen ihre Uhr mit dem Server ab. Sie laufen unabhängig von Kampfticks, Foundrys Spielpause und verbundenen Browsern. Abmelden, Disconnect, Neuladen oder ein Neustart der Welt setzen laufende Timer nicht zurück; verstrichene Echtzeit wird auch ohne verbundene Benutzer mitgezählt. Zum Anhalten muss der Timer ausdrücklich pausiert werden. Pausierte Timer und manuelle Phasen behalten ihre Werte. Abgelaufene bzw. abgeschlossene Einträge bleiben bei null sichtbar, bis die Spielleitung sie ausblendet, neu startet oder löscht. Alle Verwaltungsaktionen werden über die gemeinsame SL-Warteschlange abgearbeitet.
 
 ## Token-Radialmenü
 

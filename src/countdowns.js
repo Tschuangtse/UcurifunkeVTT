@@ -1,10 +1,25 @@
 import { SYSTEM_DIALOG_CLASSES } from './appearance.js';
 import { escapeHtml as esc } from './check-card.js';
-import { registerAutomation, requestAutomation } from './automation-queue.js';
+import { automationAuthority, registerAutomation, requestAutomation } from './automation-queue.js';
+import { createCountdownClock, migrateCountdownClock } from './countdown-clock.js';
 import { changeCountdown, countdownConfig, countdownRemaining, countdownStatus, countdownValue } from './countdown-data.js';
 const scope='ucurifunke',key='countdowns';
 const read=()=>game.settings.get(scope,key);
-const now=()=>game.time.serverTime;
+const snapshotKey='countdownClockCheckpoints';
+const clock=createCountdownClock();
+let clockReady=false,clockInitialization,clockSynchronization;
+const now=()=>clock.now();
+const entries=()=>migrateCountdownClock(read().entries??[],game.time.serverTime,now(),game.settings.get(scope,snapshotKey));
+const serverDate=async()=>{
+ const response=await fetch(location.pathname,{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(4000)});
+ return response.headers.get('Date');
+};
+async function initializeClock(){
+ await clockSynchronization;clockReady=true;refresh();
+ if(automationAuthority()&&(read().entries??[]).some(e=>e.mode==='time'&&e.clock!=='unix')){
+  await requestAutomation('countdownControl',game.user.uuid,{action:'migrateClock'});
+ }
+}
 const {DialogV2}=foundry.applications.api;
 let manager,overlay;
 const managers=new Set();
@@ -20,12 +35,12 @@ function viewCard(entry,time,{manage=false}={}){
  return `<article class="uq-countdown-card ${manage?'':'window-content'}" data-countdown-entry="${entry.id}" data-countdown-mode="${entry.mode}"><div class="uq-countdown-heading"><strong>${esc(entry.title)}</strong><small>${entry.mode==='time'?'Echtzeit':'Phasen'}</small></div><div class="uq-countdown-value" data-countdown-value>${countdownValue(entry,time)}</div><div class="uq-countdown-status" data-countdown-status>${countdownStatus(entry,time)}</div><div class="uq-countdown-progress" aria-hidden="true"><span data-countdown-progress></span></div>${game.user.isGM?`<div class="uq-countdown-actions">${buttons(entry,time)}</div>`:''}</article>`;
 }
 function refresh(){
- if(!game.ready)return;
- const time=now(),entries=read().entries??[];
+ if(!game.ready||!clockReady)return;
+ const time=now(),rows=entries();
  overlay??=document.querySelector('#ucurifunke-countdowns');
  if(!overlay){overlay=document.createElement('aside');overlay.id='ucurifunke-countdowns';overlay.className='ucurifunke-dialog uq-countdowns';overlay.ariaLabel='Aktive Countdowns';document.body.append(overlay);overlay.addEventListener('click',handleAction);}
  overlay.classList.toggle('can-edit',game.user.isGM);
- overlay.innerHTML=entries.filter(entry=>entry.visible).map(entry=>viewCard(entry,time)).join('');overlay.hidden=!overlay.childElementCount;
+ overlay.innerHTML=rows.filter(entry=>entry.visible).map(entry=>viewCard(entry,time)).join('');overlay.hidden=!overlay.childElementCount;
  for(const view of managers)view.refresh();tick();positionOverlay();
 }
 function positionOverlay(){
@@ -35,9 +50,9 @@ function positionOverlay(){
  overlay.style.right=right+'px';
 }
 function tick(){
- if(!game.ready)return;
+ if(!game.ready||!clockReady)return;
  const time=now();
- for(const entry of read().entries??[]){
+ for(const entry of entries()){
   for(const root of[overlay,...[...managers].map(view=>view.element)])for(const card of root?.querySelectorAll(`[data-countdown-entry="${entry.id}"]`)??[]){
    const remaining=countdownRemaining(entry,time),finished=remaining<=0;
    card.querySelector('[data-countdown-value]').textContent=countdownValue(entry,time);
@@ -49,21 +64,24 @@ function tick(){
 }
 async function command(action,payload){
  if(!game.user.isGM)throw new Error('Nur die Spielleitung darf Countdowns verwalten.');
+ await clockInitialization;
  return requestAutomation('countdownControl',game.user.uuid,{action,...payload});
 }
 registerAutomation('countdownControl',async request=>{
  if(!request.user.isGM||request.document.documentName!=='User'||request.document.id!==request.user.id)throw new Error('Nur die Spielleitung darf Countdowns verwalten.');
+ await clockSynchronization;
  const state=read(),receipt=request.user.id+':'+request.id;
  if(state.applied?.includes(receipt))return true;
  const {action,...payload}=request.payload;
- const entries=changeCountdown(state.entries??[],action,payload,now());
- await game.settings.set(scope,key,{entries,applied:[...(state.applied??[]).slice(-511),receipt]});return true;
+ const migrated=migrateCountdownClock(state.entries??[],game.time.serverTime,now(),game.settings.get(scope,snapshotKey));
+ const changed=action==='migrateClock'?migrated:changeCountdown(migrated,action,payload,now());
+ await game.settings.set(scope,key,{entries:changed,applied:[...(state.applied??[]).slice(-511),receipt]});return true;
 });
 async function editEntry(entry){
  if(!game.user.isGM)return;
  const limit=entry?.mode==='time'?entry.limit:300;
  const result=await DialogV2.prompt({classes:[...SYSTEM_DIALOG_CLASSES,'uq-countdown-editor'],window:{title:entry?'Countdown bearbeiten':'Countdown anlegen'},position:{width:480},modal:true,rejectClose:false,
- content:`<div><label>Titel<input name="title" maxlength="120" required value="${esc(entry?.title??'')}"></label><label>Art<select name="mode"><option value="phases" ${entry?.mode!=='time'?'selected':''}>Phasen (manuell)</option><option value="time" ${entry?.mode==='time'?'selected':''}>Echtzeit</option></select></label><fieldset data-countdown-fields="phases"><legend>Phasen</legend><label>Anzahl<input name="phases" type="number" min="1" max="10000" step="1" required value="${entry?.mode==='phases'?entry.limit:3}"></label></fieldset><fieldset data-countdown-fields="time"><legend>Dauer</legend><div class="uq-countdown-duration">${[['hours','Stunden',Math.floor(limit/3600),99],['minutes','Minuten',Math.floor(limit/60)%60,59],['seconds','Sekunden',limit%60,59]].map(([name,label,value,max])=>`<label>${label}<input type="number" name="${name}" min="0" max="${max}" step="1" value="${value}" required></label>`).join('')}</div></fieldset><p>Echtzeit läuft unabhängig von Foundrys Spielpause. Eine Änderung von Art oder Anzahl/Dauer setzt den Countdown zurück und blendet ihn aus.</p></div>`,
+ content:`<div><label>Titel<input name="title" maxlength="120" required value="${esc(entry?.title??'')}"></label><label>Art<select name="mode"><option value="phases" ${entry?.mode!=='time'?'selected':''}>Phasen (manuell)</option><option value="time" ${entry?.mode==='time'?'selected':''}>Echtzeit</option></select></label><fieldset data-countdown-fields="phases"><legend>Phasen</legend><label>Anzahl<input name="phases" type="number" min="1" max="10000" step="1" required value="${entry?.mode==='phases'?entry.limit:3}"></label></fieldset><fieldset data-countdown-fields="time"><legend>Dauer</legend><div class="uq-countdown-duration">${[['hours','Stunden',Math.floor(limit/3600),99],['minutes','Minuten',Math.floor(limit/60)%60,59],['seconds','Sekunden',limit%60,59]].map(([name,label,value,max])=>`<label>${label}<input type="number" name="${name}" min="0" max="${max}" step="1" value="${value}" required></label>`).join('')}</div></fieldset><p>Echtzeit läuft unabhängig von Foundrys Spielpause. Auch Abmelden oder ein Neustart pausieren den Timer nicht. Eine Änderung von Art oder Anzahl/Dauer setzt den Countdown zurück und blendet ihn aus.</p></div>`,
  render:(_event,dialog)=>{const root=dialog.element,select=root.querySelector('[name=mode]'),toggle=()=>root.querySelectorAll('[data-countdown-fields]').forEach(field=>{field.hidden=field.dataset.countdownFields!==select.value;field.disabled=field.hidden;});select.onchange=toggle;toggle();},
  ok:{label:'Speichern',callback:(_event,button)=>{const f=button.form.elements,mode=f.namedItem('mode').value;return countdownConfig({title:f.namedItem('title').value,mode,limit:mode==='phases'?f.namedItem('phases').valueAsNumber:f.namedItem('hours').valueAsNumber*3600+f.namedItem('minutes').valueAsNumber*60+f.namedItem('seconds').valueAsNumber});}}});
  if(result)await command(entry?'edit':'create',{...result,id:entry?.id??foundry.utils.randomID(),...(entry?{revision:entry.revision}:{})});
@@ -90,7 +108,7 @@ async function handleAction(event){
   const action=button.dataset.countdownAction;
   if(action==='create')await editEntry();
   else{
-   const entry=read().entries.find(entry=>entry.id===button.dataset.countdownId);if(!entry)return;
+   const entry=entries().find(entry=>entry.id===button.dataset.countdownId);if(!entry)return;
    if(action==='edit')await editEntry(structuredClone(entry));
    else if(action==='adjustTime')await adjustTime(entry);
    else if(action==='reset'){
@@ -109,13 +127,14 @@ class CountdownManager extends DialogV2{
  async _onClose(options){managers.delete(this);await super._onClose(options);}
  _canRender(options){if(!game.user.isGM)return false;return super._canRender(options);}
  _onRender(context,options){super._onRender(context,options);managers.add(this);if(!this.element.dataset.countdownBound){this.element.addEventListener('click',handleAction);this.element.dataset.countdownBound='true';}this.refresh();}
- refresh(){const root=this.element?.querySelector('[data-countdown-list]');if(root){root.innerHTML=(read().entries??[]).map(entry=>viewCard(entry,now(),{manage:true})).join('')||'<p>Noch keine Countdowns angelegt.</p>';}}
+ refresh(){const root=this.element?.querySelector('[data-countdown-list]');if(root){root.innerHTML=clockReady?entries().map(entry=>viewCard(entry,now(),{manage:true})).join('')||'<p>Noch keine Countdowns angelegt.</p>':'<p>Countdowns werden geladen…</p>';}}
 }
 function openManager(){if(!game.user.isGM)return;if(manager?.rendered)return manager.bringToFront();manager=new CountdownManager();void manager.render({force:true});}
 Hooks.once('init',()=>{
  game.settings.register(scope,key,{scope:'world',config:false,type:Object,default:{entries:[],applied:[]},onChange:refresh});
+ game.settings.register(scope,snapshotKey,{scope:'world',config:false,type:Object,default:{}});
  game.settings.registerMenu(scope,'countdownMenu',{name:'Countdowns',label:'Countdowns verwalten',icon:'fa-solid fa-hourglass-half',type:CountdownManager,restricted:true});
 });
-Hooks.once('ready',()=>{refresh();setInterval(()=>{tick();positionOverlay();},250);window.addEventListener('resize',positionOverlay);});
+Hooks.once('ready',()=>{clockSynchronization=clock.synchronize(serverDate);clockInitialization=initializeClock().catch(error=>{console.error('Ucurifunke countdown clock',error);ui.notifications.error(error.message);});setInterval(()=>{tick();positionOverlay();},250);setInterval(()=>void clock.synchronize(serverDate),60000);window.addEventListener('resize',positionOverlay);});
 Hooks.on('getSceneControlButtons',controls=>{if(!game.user.isGM)return;const order=Math.max(-1,...Object.values(controls).map(c=>c.order))+1;controls.ucurifunkeCountdowns={name:'ucurifunkeCountdowns',title:'Countdowns',icon:'fa-solid fa-hourglass-half',order,tools:{open:{name:'open',title:'Countdowns verwalten',icon:'fa-solid fa-hourglass-half',order:0,button:true,onChange:openManager}}};});
 Hooks.on('renderSceneControls',(_app,root)=>root.querySelector('[data-control=ucurifunkeCountdowns]')?.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();openManager();},{capture:true}));

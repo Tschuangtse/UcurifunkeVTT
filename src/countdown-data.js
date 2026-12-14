@@ -23,7 +23,7 @@ export function changeCountdown(entries,action,payload,now){
   if(old)return next;
   if(typeof payload.id!=='string'||!/^[a-zA-Z0-9]{16}$/.test(payload.id))throw new Error('Ungültige Countdown-Kennung.');
   const config=countdownConfig(payload);
-  next.push({...config,id:payload.id,remaining:config.mode==='time'?config.limit*1000:config.limit,running:false,visible:false,deadline:null,revision:1});return next;
+  next.push({...config,id:payload.id,...(config.mode==='time'?{clock:'unix'}:{}),remaining:config.mode==='time'?config.limit*1000:config.limit,running:false,visible:false,deadline:null,revision:1});return next;
  }
  if(!old)throw new Error('Dieser Countdown ist nicht mehr vorhanden.');
  if(payload.revision!==undefined&&payload.revision!==old.revision)throw new Error('Der Countdown wurde inzwischen geändert. Bitte erneut öffnen.');
@@ -32,7 +32,7 @@ export function changeCountdown(entries,action,payload,now){
  switch(action){
   case 'edit':{
    const config=countdownConfig(payload),reset=config.mode!==old.mode||config.limit!==old.limit;
-   Object.assign(old,config,reset?{remaining:config.mode==='time'?config.limit*1000:config.limit,running:false,visible:false,deadline:null}:{});break;
+   Object.assign(old,config,config.mode==='time'?{clock:'unix'}:{},reset?{remaining:config.mode==='time'?config.limit*1000:config.limit,running:false,visible:false,deadline:null}:{});break;
   }
   case 'start':{
    old.visible=true;old.remaining=remaining>0?remaining:initial;old.running=old.mode==='time';old.deadline=old.running?now+old.remaining:null;break;
