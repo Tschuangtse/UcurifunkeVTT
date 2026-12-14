@@ -12,6 +12,14 @@ https://github.com/Tschuangtse/UcurifunkeVTT/releases/latest/download/system.jso
 
 Für eine manuelle Installation den Inhalt des Release-ZIPs nach `Data/systems/ucurifunke` im Foundry-Benutzerdatenordner entpacken. Die Datei `system.json` muss direkt in diesem Ordner liegen. Foundry danach neu starten. Für eine Testwelt mit Ucurifunke sind die separaten Kampfmodule und Ucurifunke Checks nicht erforderlich. TickBasedCombat und Quick Combat Actions in dieser Welt deaktiviert lassen, damit die Bedienelemente nicht doppelt geladen werden.
 
+## Countdowns
+
+Die Spielleitung öffnet über die **Sanduhr** in der linken Systemleiste oder über **Systemeinstellungen → Countdowns verwalten** die Countdown-Liste. Jeder Eintrag hat einen Titel und entweder eine Anzahl manuell abschließbarer Phasen oder eine Echtzeit-Dauer in Stunden, Minuten und Sekunden. Mehrere Countdowns können gleichzeitig laufen.
+
+Neu angelegte Einträge bleiben zunächst verborgen. Erst **Starten** blendet sie oben rechts bei allen Benutzern ein. Spieler sehen ausschließlich Titel, Restwert und Status, ohne Verwaltungsbuttons. Die Spielleitung kann Phasen abschließen, Zeit-Countdowns pausieren/fortsetzen, Einträge bearbeiten, löschen, ausblenden oder zurücksetzen. Ausblenden pausiert einen Timer und erhält seinen Fortschritt; Zurücksetzen stellt den Anfangswert wieder her und blendet den Eintrag aus. Änderungen an Art oder Anfangswert setzen ebenfalls zurück; reine Titeländerungen behalten den Fortschritt.
+
+Echtzeit-Timer verwenden die gemeinsame Serverzeit und laufen unabhängig von Kampfticks und Foundrys Spielpause. Neuladen setzt laufende Timer nicht zurück. Abgelaufene bzw. abgeschlossene Einträge bleiben bei null sichtbar, bis die Spielleitung sie ausblendet, neu startet oder löscht. Alle Verwaltungsaktionen werden über die gemeinsame SL-Warteschlange abgearbeitet.
+
 ## Token-Radialmenü
 
 Ein Rechtsklick auf einen Token öffnet die Schnellzugriffe als Radialmenü mit größeren Icons und drei beschrifteten Bereichen: **Game System** (Höhe, vorne/hinten, Sperren, Einstellungen), **Vorbereitung** (Verbergen, Körperteile verwalten, Kampfteilnahme) und **Spielfluss** (Licht, Ziel, Status und Effekte). Vorhandene Berechtigungen und Einschränkungen der Tokentypen bleiben bestehen. Die Statusauswahl öffnet sich als Untermenü; Links- und Rechtsklick des Moduls Status Icon Counters bleiben erhalten. Rechtsklick auf das Licht öffnet weiterhin die Lichtquellen-Einstellungen. Das Menü passt seine Position an Bildschirmränder an.

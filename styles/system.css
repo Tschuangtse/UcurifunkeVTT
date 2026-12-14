@@ -628,3 +628,24 @@ html[data-ucurifunke-design] .ucurifunke-object-sheet .window-content .ucurifunk
 .ucurifunke-ap-history th:nth-child(3) {width:9rem;}
 .ucurifunke-ap-history th:nth-child(4) {width:5rem;}
 @media(max-width:760px){.ucurifunke-ap-layout.can-edit{grid-template-columns:minmax(0,1fr);}}
+
+.uq-countdowns {position:fixed;top:76px;right:16px;width:min(280px,calc(100vw - 32px));max-height:calc(100vh - 180px);overflow-y:auto;z-index:70;display:grid;gap:.65rem;}
+.uq-countdowns[hidden] {display:none !important;}
+.uq-countdown-card {border:1px solid var(--uc-line,#8998ad);border-radius:8px;padding:.8rem;background:var(--uc-field,#242833);color:var(--uc-ink,#fff3df);box-shadow:0 3px 12px #0007;}
+.uq-countdown-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem;}
+.uq-countdown-heading strong {min-width:0;overflow-wrap:anywhere;}
+.uq-countdown-heading small {flex:none;opacity:.8;}
+.uq-countdown-value {font-size:1.9rem;font-weight:bold;font-variant-numeric:tabular-nums;line-height:1.35;margin-top:.3rem;}
+.uq-countdown-status {font-size:.85rem;}
+.uq-countdown-progress {height:5px;border-radius:4px;background:color-mix(in srgb,currentColor 16%,transparent);overflow:hidden;margin-top:.6rem;}
+.uq-countdown-progress span {display:block;height:100%;background:var(--uc-accent,#8cc8df);}
+.uq-countdown-card.is-finished {border-width:2px;}
+.uq-countdown-actions {display:flex;justify-content:flex-end;gap:.35rem;flex-wrap:wrap;margin-top:.65rem;}
+.uq-countdown-actions button {width:2rem;height:2rem;min-height:2rem;padding:.2rem;}
+.uq-countdown-manager [data-countdown-list] {display:grid;gap:.7rem;max-height:65vh;overflow-y:auto;margin-top:.8rem;}
+.uq-countdown-manager .uq-countdown-card {box-shadow:none;}
+.uq-countdown-manager .uq-countdown-value {font-size:1.4rem;}
+.uq-countdown-editor [hidden] {display:none !important;}
+.uq-countdown-editor label {display:grid;gap:.3rem;margin-bottom:.6rem;}
+.uq-countdown-duration {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;}
+.uq-countdown-card[data-countdown-mode=phases] .uq-countdown-value {font-size:1.35rem;overflow-wrap:anywhere;}

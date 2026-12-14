@@ -5,6 +5,7 @@ import "./actions/main.js";
 import "./creation-defaults.js";
 import "./dice-menu.js";
 import "./campaign.js";
+import "./countdowns.js";
 import "./token-status.js";
 import "./token-light.js";
 import "./object-tokens.js";
