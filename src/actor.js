@@ -2,6 +2,7 @@ import { convertCharacter, isPedipalpusCharacter } from "./import-data.js";
 import { retinueSource, syncRetinue } from "./retinue.js";
 import { convertNpc, isNpcFile, npcRetinue } from "./npc-import.js";
 import { damageRows, energyRows } from "./energy.js";
+import { assertActorImportFormat } from "./campaign-view.js";
 
 export class UcurifunkeActor extends foundry.documents.Actor {
   async update(data, options = {}) {
@@ -36,7 +37,7 @@ export class UcurifunkeActor extends foundry.documents.Actor {
   async importFromJSON(json) {
     const source = JSON.parse(json.replace(/^\uFEFF/, ""));
     if (isNpcFile(source)) {
-      if (this.type !== "npc") throw new Error("NSC-Dateien können nur in Akteure vom Typ NSC importiert werden.");
+      assertActorImportFormat(this.type,true);
       const result = await this.importPedipalpusData(convertNpc(source));
       const pending = await syncRetinue(this, retinueSource(npcRetinue(source)));
       if (pending.length) ui.notifications.warn("Gefolge zur Übernahme vorgemerkt: " + pending.join(", "));
@@ -44,6 +45,7 @@ export class UcurifunkeActor extends foundry.documents.Actor {
     }
     if (!isPedipalpusCharacter(source)) return super.importFromJSON(json);
 
+    assertActorImportFormat(this.type,false);
     const result = await this.importPedipalpusData(convertCharacter(source));
     const retinue = retinueSource(source);
     if (typeof globalThis.game !== "undefined") {

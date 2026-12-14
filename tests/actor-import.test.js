@@ -52,3 +52,12 @@ test("normal Foundry exports go through the unmodified core import", async () =>
   const native = '{"name":"Core","type":"character","prototypeToken":{"name":"Core"}}';
   assert.equal(await new UcurifunkeActor().importFromJSON(native), native);
 });
+
+test("native character updates reject NSCGenerator files before touching a character", async () => {
+  const actor = new UcurifunkeActor(); actor.type = "character";
+  await assert.rejects(actor.importFromJSON(JSON.stringify({Format:"Pedipalpus.Npc"})), /nur.*NSC/);
+});
+test("native NPC updates reject Pedipalpus character files before touching a NPC", async () => {
+  const actor = new UcurifunkeActor(); actor.type = "npc";
+  await assert.rejects(actor.importFromJSON(file), /NSCGenerator-Datei/);
+});

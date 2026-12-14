@@ -1,4 +1,5 @@
 import { SYSTEM_DIALOG_CLASSES } from "./appearance.js";
+import { experienceHistory } from "./campaign-view.js";
 import { escapeHtml } from "./check-card.js";
 import { MONTHS, WEEKDAYS, ERAS, daysInMonth, weekday, dateKey, eraYear, validDate, monthShift, holidays } from "./aventurian-calendar.js";
 
@@ -51,9 +52,9 @@ class CampaignWindow extends DialogV2 {
 let experience, calendar, viewed, picked;
 function openExperience() {
   if (experience?.rendered) return experience.bringToFront();
-  experience = new CampaignWindow("Abenteuerpunkte", 660, () => {
+  experience = new CampaignWindow("Abenteuerpunkte", 920, () => {
     const entries = read("partyExperience");
-    const history = entries.map((entry, index) => `<tr><td>${esc(entry.reason)}</td><td>${entry.amount}</td><td>${esc(stamp(entry.at))}</td>
+    const history = experienceHistory(entries).map(({entry, index}) => `<tr><td>${esc(entry.reason)}</td><td>${entry.amount}</td><td>${esc(stamp(entry.at))}</td>
       ${game.user.isGM ? `<td><div class="ucurifunke-ap-actions">
         <button type="button" data-ap="edit" data-index="${index}" aria-label="AP-Eintrag bearbeiten"><i class="fa-solid fa-pencil" aria-hidden="true"></i></button>
         <button type="button" data-ap="delete" data-index="${index}" aria-label="AP-Eintrag löschen"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>

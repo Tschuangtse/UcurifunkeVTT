@@ -5,11 +5,12 @@ import { conditionRows, SUPPRESSIONS } from "./conditions.js";
 import { planRetinue, retinueSource, syncRetinue } from "./retinue.js";
 import { convertNpc, isNpcFile, npcRetinue } from "./npc-import.js";
 import { energyRows } from "./energy.js";
+import { actorImportProfile, assertActorImportFormat } from "./campaign-view.js";
 
-export function chooseCharacterFile(label, { chooseFolder = false } = {}) {
+export function chooseCharacterFile(label, { chooseFolder = false, profile = null } = {}) {
   const content = document.createElement("div");
-  content.innerHTML = '<label>Pedipalpus- oder NSCGenerator-Datei <input type="file" name="character" accept=".json,application/json" required></label>' +
-    '<label>Charakterporträt (optional) <input type="file" name="portrait" accept="image/png,image/jpeg,image/webp"></label>';
+  content.innerHTML = '<label>' + escapeHtml(profile?.fileLabel ?? 'Pedipalpus- oder NSCGenerator-Datei') + ' <input type="file" name="character" accept=".json,application/json" required></label>' +
+    (profile?.format === 'npc' ? '' : '<label>Charakterporträt (optional) <input type="file" name="portrait" accept="image/png,image/jpeg,image/webp"></label>');
   if (chooseFolder) {
     const label = document.createElement("label");
     label.textContent = "Akteursordner ";
@@ -26,11 +27,11 @@ export function chooseCharacterFile(label, { chooseFolder = false } = {}) {
   }
   return foundry.applications.api.DialogV2.prompt({
     classes: SYSTEM_DIALOG_CLASSES,
-    window: { title: "Pedipalpus-Charakter importieren" },
+    window: { title: profile?.title ?? "Pedipalpus-Charakter importieren" },
     content, modal: true, rejectClose: false,
     ok: { label, callback: (_event, button) => ({
       file: button.form.elements.namedItem("character").files[0],
-      portrait: button.form.elements.namedItem("portrait").files[0],
+      portrait: button.form.elements.namedItem("portrait")?.files[0],
       folder: button.form.elements.namedItem("folder")?.value || undefined
     }) }
   });
@@ -108,12 +109,12 @@ export function pedipalpusImportTarget(actor) {
 export async function updatePedipalpusActor(actor) {
   actor = pedipalpusImportTarget(actor);
   if (!actor) return;
-  const { file, portrait } = await chooseCharacterFile("Änderungen ansehen") ?? {};
+  const { file, portrait } = await chooseCharacterFile("Änderungen ansehen", {profile:actorImportProfile(actor)}) ?? {};
   if (!file || !actor.isOwner) return;
   const json = await file.text();
   const source = JSON.parse(json.replace(/^\uFEFF/, ""));
   const npc = isNpcFile(source);
-  if (npc && actor.type !== "npc") throw new Error("NSC-Dateien können nur in Akteure vom Typ NSC importiert werden.");
+  assertActorImportFormat(actor.type,npc);
   const data = npc ? convertNpc(source) : parseCharacter(json);
   const retinue = retinueSource(npc ? npcRetinue(source) : source);
   const snapshot = () => {
@@ -147,5 +148,5 @@ export async function updatePedipalpusActor(actor) {
   if (!npc) await applyCharacterPortrait(actor, portrait);
   const pending = await syncRetinue(actor, retinue, { keepEnergy });
   if (pending.length) ui.notifications.warn("Gefolge zur Übernahme durch die Spielleitung vorgemerkt: " + pending.join(", "));
-  ui.notifications.info("Charakter aus Pedipalpus aktualisiert.");
+  ui.notifications.info(actorImportProfile(actor).success);
 }

@@ -74,6 +74,8 @@ Für **Erschwernis**, **Erleichterung** oder **Tickkosten** die Wirkungsart **Du
 
 ## Entwicklung und Paketbau
 
-Der Importknopf im Akteursverzeichnis erkennt auch Dateien `*.nsc.json` aus dem NSCGenerator und legt einen Akteur vom Typ **NSC** an. Einen bestehenden NSC kann man über seinen Bogen oder **Daten importieren** aktualisieren. Aufgabenbereiche verwenden drei im Probenfenster gewählte Attribute. Zauber, Rituale und Liturgien übernehmen die hinterlegten Attribute. Merkmale und Kräfte ohne gültige Probe erscheinen ohne Würfelknopf.
+Der Importknopf im Akteursverzeichnis erkennt auch Dateien `*.nsc.json` aus dem NSCGenerator und legt einen Akteur vom Typ **NSC** an. Einen bestehenden NSC kann man über seinen Bogen oder **Daten importieren** aktualisieren. Tooltip und Dateiauswahl richten sich nach dem tatsächlichen Akteurtyp: **Charakter** verwendet Pedipalpus-Dateien, **NSC** verwendet NSCGenerator-Dateien. Das jeweils andere Format wird beim Aktualisieren abgewiesen. Aufgabenbereiche verwenden drei im Probenfenster gewählte Attribute. Zauber, Rituale und Liturgien übernehmen die hinterlegten Attribute. Merkmale und Kräfte ohne gültige Probe erscheinen ohne Würfelknopf.
 
 Nach `npm ci` lassen sich mit Node.js die Tests über `npm test` ausführen. `npm run package` erstellt das Effektkompendium aus `pack-sources/effects` und legt Manifest und installierbares ZIP in `dist/` ab. Für den Paketbau wird ein `tar` mit ZIP-Unterstützung benötigt, wie es Windows mitliefert.
+
+Die AP-Historie zeigt die neuesten Einträge oben. Das verbreiterte AP-Fenster und umbrechende Tabellenzellen vermeiden horizontales Scrollen; Bearbeiten und Löschen beziehen sich auf den jeweiligen Originaleintrag.

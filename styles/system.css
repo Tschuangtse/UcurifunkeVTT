@@ -620,3 +620,11 @@ html[data-ucurifunke-design] .ucurifunke-object-sheet .window-content .ucurifunk
 .uq-manual-editor .dialog-content {flex:1;}
 .uq-manual-editor :is(input:not([type=checkbox]),select,textarea) {min-height:2rem;border:1px solid var(--uc-line,var(--color-border-light-primary));padding:.3rem .45rem;font:inherit;}
 .uq-manual-tabs button[aria-pressed="true"] {box-shadow:inset 0 -3px 0 var(--uc-accent,var(--uc-trim,#bf965f));}
+
+.ucurifunke-ap-layout.can-edit {grid-template-columns:minmax(13rem,1fr) minmax(0,2.4fr);}
+.ucurifunke-ap-history table {table-layout:fixed;width:100%;min-width:0;}
+.ucurifunke-ap-history :is(th,td) {white-space:normal;overflow-wrap:anywhere;padding:.5rem;}
+.ucurifunke-ap-history th:nth-child(2) {width:4.5rem;}
+.ucurifunke-ap-history th:nth-child(3) {width:9rem;}
+.ucurifunke-ap-history th:nth-child(4) {width:5rem;}
+@media(max-width:760px){.ucurifunke-ap-layout.can-edit{grid-template-columns:minmax(0,1fr);}}

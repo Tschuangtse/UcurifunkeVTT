@@ -1,4 +1,5 @@
 import { openManualEditor } from "./manual-editor.js";
+import { actorImportProfile } from "./campaign-view.js";
 import { canEditValues } from "./manual-values.js";
 import { effectiveActor, effectToken } from "./effect-values.js";
 import { applyEffectTemplate } from "./effects.js";
@@ -151,7 +152,7 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
       companion, npcGenerator: data.npcGenerator, detailLabel: companion ? "Gefolgedaten" : this.actor.type === "npc" ? "NSC-Daten" : "Eigenschaften", companionDetails, retinue, canImportRetinue: Boolean(pending && globalThis.game?.user?.isGM),
       pendingRetinue: pendingPlan ? pendingPlan.entries.length + pendingPlan.removed.length : 0,
       canEdit: this.isEditable, canRoll: this.actor.isOwner, canImport: Boolean(pedipalpusImportTarget(this.actor)),
-      importLabel: this.actor.type === "npc" ? "NSC aus NSCGenerator importieren" : "Aus Pedipalpus aktualisieren",
+      actorImportLabel: actorImportProfile(pedipalpusImportTarget(this.actor))?.label,
       canRollPerception: this.actor.isOwner && Boolean(perceptionCheck(data)),
       canRollAstralSense: this.actor.isOwner && Boolean(astralSenseCheck(data)) };
   }
