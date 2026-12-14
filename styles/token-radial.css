@@ -1,0 +1,20 @@
+#token-hud.uq-radial-hud {pointer-events:none;}
+#token-hud.uq-radial-hud > .col.left,#token-hud.uq-radial-hud > .col.right {display:none;}
+#token-hud.uq-radial-hud > .col.middle {pointer-events:auto;}
+#token-hud .uq-token-radial {position:absolute;left:50%;top:50%;transform:translate(calc(-50% + var(--uq-radial-x,0px)),calc(-50% + var(--uq-radial-y,0px)));pointer-events:none;}
+#token-hud .uq-radial-background {position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 3px 7px #000b);}
+#token-hud .uq-radial-background path {fill:#171a22ed;stroke:var(--uq-sector);stroke-width:1.5;}
+#token-hud .uq-radial-label {position:absolute;transform:translate(-50%,-50%);white-space:nowrap;border:1px solid var(--uq-sector);border-radius:1rem;padding:4px 11px;background:#171a22f5;color:var(--uq-sector);font:bold 12px/1.3 var(--font-primary,sans-serif);text-shadow:none;box-shadow:0 2px 6px #0008;}
+#token-hud .uq-radial-section > .uq-radial-control {position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;flex:none;width:56px;height:56px;min-width:56px;min-height:56px;margin:0;padding:8px;pointer-events:auto;border:1px solid #7e899e;border-radius:50%;background:#272b35;color:#f6f1e7;box-shadow:0 2px 5px #0009;opacity:1;font-size:26px;line-height:1;text-shadow:none;}
+#token-hud .uq-radial-section > .uq-radial-control:is(:hover,:focus-visible) {background:#354757;border-color:#94c8ed;outline:2px solid #94c8ed;outline-offset:2px;box-shadow:0 2px 7px #0009;}
+#token-hud .uq-radial-section > .uq-radial-control.active {background:#244357;border-color:#8fc6e5;}
+#token-hud .uq-radial-control > :is(img,svg) {width:32px;height:32px;border:0;}
+#token-hud .uq-radial-control > i {font-size:26px;}
+#token-hud .uq-radial-control.elevation {padding:16px 3px 2px;}
+#token-hud .uq-radial-control.elevation .caret {position:absolute;top:3px;left:19px;font-size:15px;}
+#token-hud .uq-radial-control.elevation input {width:48px;height:28px;min-height:0;padding:1px;border:0;border-radius:6px;color:#fff4db;background:#151921;font-size:16px;text-align:center;}
+#token-hud .uq-radial-palettes {position:absolute;inset:0;pointer-events:none;}
+#token-hud .uq-radial-palettes > .palette {position:absolute;transform:none;z-index:5;pointer-events:auto;max-height:min(65vh,500px);overflow:auto;border:1px solid #8babc1;box-shadow:0 4px 15px #000c;}
+#token-hud .uq-radial-palettes > .status-effects {width:232px;background:#242833;color:#f5eee0;grid-template-columns:repeat(4,1fr);padding:10px;gap:6px;}
+#token-hud .uq-radial-palettes .effect-control {width:38px;height:38px;}
+#token-hud .uq-radial-control[hidden] {display:none !important;}
