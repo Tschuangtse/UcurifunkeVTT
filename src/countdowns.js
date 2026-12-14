@@ -10,8 +10,9 @@ let manager,overlay;
 const managers=new Set();
 const buttons=(entry,time)=>{
  const remaining=countdownRemaining(entry,time);
- const button=(action,icon,label)=>`<button type="button" data-countdown-action="${action}" data-countdown-id="${entry.id}" aria-label="${esc(label)}" data-tooltip="${esc(label)}"><i class="fa-solid ${icon}" inert></i></button>`;
- return(!entry.visible||entry.mode==='time'&&!entry.running||!remaining?button('start','fa-play',!entry.visible?'Starten':remaining?'Fortsetzen':'Neu starten'):entry.mode==='time'?button('pause','fa-pause','Pausieren'):button('advance','fa-minus','Eine Phase abschließen'))+
+ const button=(action,icon,label,disabled=false)=>`<button type="button" data-countdown-action="${action}" data-countdown-id="${entry.id}" aria-label="${esc(label)}" data-tooltip="${esc(label)}" ${disabled?'disabled':''}><i class="fa-solid ${icon}" inert></i></button>`;
+ const phaseButtons=entry.mode==='phases'&&entry.visible?button('advance','fa-minus','Eine Phase abschließen',!remaining)+button('increase','fa-plus','Eine Phase hinzufügen'):null;
+ return(phaseButtons??(!entry.visible||entry.mode==='time'&&!entry.running||!remaining?button('start','fa-play',!entry.visible?'Starten':remaining?'Fortsetzen':'Neu starten'):button('pause','fa-pause','Pausieren')))+
  (entry.visible?button('hide','fa-eye-slash','Ausblenden und pausieren'):'')+button('reset','fa-rotate-left','Zurücksetzen und ausblenden')+button('edit','fa-pen','Bearbeiten')+button('delete','fa-trash','Löschen');
 };
 function viewCard(entry,time,{manage=false}={}){
@@ -75,6 +76,10 @@ async function handleAction(event){
   else{
    const entry=read().entries.find(entry=>entry.id===button.dataset.countdownId);if(!entry)return;
    if(action==='edit')await editEntry(structuredClone(entry));
+   else if(action==='reset'){
+    const confirmed=await DialogV2.confirm({classes:SYSTEM_DIALOG_CLASSES,window:{title:'Countdown zurücksetzen'},content:`<p>„${esc(entry.title)}“ wirklich auf den Anfangswert zurücksetzen und ausblenden?</p><p>Der aktuelle Fortschritt geht dabei verloren.</p>`,yes:{label:'Zurücksetzen',default:false},no:{label:'Abbrechen',default:true},modal:true,rejectClose:false});
+    if(confirmed)await command(action,{id:entry.id,revision:entry.revision});
+   }
    else if(action==='delete'){
     const confirmed=await DialogV2.confirm({classes:SYSTEM_DIALOG_CLASSES,window:{title:'Countdown löschen'},content:`<p>„${esc(entry.title)}“ löschen?</p>`,modal:true,rejectClose:false});
     if(confirmed)await command(action,{id:entry.id,revision:entry.revision});

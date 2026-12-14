@@ -8,7 +8,7 @@ export function countdownConfig({title,mode,limit}){
 export function countdownRemaining(entry,now){return entry.mode==='time'&&entry.running?Math.max(0,entry.deadline-now):entry.remaining;}
 export function countdownValue(entry,now){
  const value=countdownRemaining(entry,now);
- if(entry.mode==='phases')return `${value} / ${entry.limit} Phasen`;
+ if(entry.mode==='phases')return value>entry.limit?`${value} Phasen`:`${value} / ${entry.limit} Phasen`;
  const seconds=Math.ceil(value/1000),s=String(seconds%60).padStart(2,'0'),m=String(Math.floor(seconds/60)%60).padStart(2,'0'),h=Math.floor(seconds/3600);
  return h?`${String(h).padStart(2,'0')}:${m}:${s}`:`${m}:${s}`;
 }
@@ -41,6 +41,10 @@ export function changeCountdown(entries,action,payload,now){
   case 'hide':old.remaining=remaining;old.visible=false;old.running=false;old.deadline=null;break;
   case 'reset':old.remaining=initial;old.visible=false;old.running=false;old.deadline=null;break;
   case 'advance':if(old.mode!=='phases'||!old.visible)throw new Error('Bitte zuerst einen Phasen-Countdown starten.');old.remaining=Math.max(0,remaining-1);break;
+  case 'increase':
+   if(old.mode!=='phases'||!old.visible)throw new Error('Bitte zuerst einen Phasen-Countdown starten.');
+   if(!Number.isSafeInteger(remaining+1))throw new Error('Die Phasenanzahl ist zu groß.');
+   old.remaining=remaining+1;break;
   default:throw new Error('Unbekannte Countdown-Aktion.');
  }
  old.revision++;return next;
