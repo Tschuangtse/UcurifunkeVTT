@@ -14,6 +14,7 @@ import "./token-facing.js";
 import "./segments.js";
 import "./effects.js";
 import "./token-radial.js";
+import "./keyword-migration.js";
 import { UcurifunkeActor } from "./actor.js";
 import { UcurifunkeItem } from "./item.js";
 import { CharacterData, EquipmentData, ObjectData, WeaponData, BodyPartData, EffectData } from "./models.js";

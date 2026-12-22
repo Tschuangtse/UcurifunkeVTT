@@ -1,4 +1,5 @@
 import { readDamage, regenerationTraits } from "./energy.js";
+import { sourceKeywords, keywordScope, reloadFromKeywords } from "./keywords.js";
 const SKILLS = {
   BodySkills: "Körper", SocialSkills: "Gesellschaft", NatureSkills: "Natur",
   AcademicSkills: "Wissen", CraftingSkills: "Handwerk", HobbySkills: "Hobby",
@@ -37,11 +38,8 @@ function bestTechnique(character, weapon, ranged) {
 function reloadTicks(weapon, skill) {
   const loading = ticks(weapon.LoadingSpeed);
   if (loading == null) return null;
-  const properties = string(weapon.SpecialProperties);
-  if (!/\bMunitionswaffe\b/i.test(properties)) return loading;
-  if (/\bRepetier(?:waffe|mechanismus)?\b/i.test(properties)) return Math.max(8, loading);
   const standard = ticks(weapon.StandardLoadingSpeed) ?? loading;
-  return Math.max(8, Math.ceil(loading - standard * Math.floor(positive(skill) / 5) / 8));
+  return reloadFromKeywords(loading, standard, positive(skill), sourceKeywords(weapon, "weapon").keywordProperties);
 }
 
 function carriedByCharacter(weapon) {
@@ -71,7 +69,7 @@ function equipment(character, row, group, container = "") {
   const system = {
     sourceId: string(row.InventoryItemId ?? row.InventoryId), group, container,
     quantity: positive(row.Quantity ?? 1), weight: Math.max(0, number(row.Weight)),
-    description: string(row.Description), properties: string(row.SpecialProperties),
+    description: string(row.Description), ...sourceKeywords(row, keywordScope(group)), keywordNeedsSource: false,
     carried: carriedByCharacter(row), equipped: Boolean(row.IsEquiped), protection: positive(row.Protection),
     mobilityPenalty: group === "Rüstung" ? positive(row.BaseMobilityPenalty ?? row.MobilityPenalty) : 0,
     assignedCarrier: Boolean(string(row.CarrierAnimalId))
@@ -79,6 +77,8 @@ function equipment(character, row, group, container = "") {
   if (weapon) Object.assign(system, {
     speed: ticks(row.WeaponSpeed), reload: ranged ? reloadTicks(row, skill) : null,
     damage: string(row.Damage), reach: string(row.Reach), technique: string(technique?.Name),
+    tpKk: string(row.TpKk), damageIncludesAttributeBonus: false,
+    loadingSpeed: ranged ? ticks(row.LoadingSpeed) : null, standardLoadingSpeed: ranged ? ticks(row.StandardLoadingSpeed) : null,
     mobilityTolerance: ranged ? 2 : positive(row.MobilityTolerance),
     attackBreakdown, parryBreakdown,
     attack: attackBreakdown.length ? attackBreakdown.reduce((sum, value) => sum + value, 0) : null,
@@ -140,6 +140,7 @@ export function convertCharacter(source) {
         MUNDANE_SPECIALIZATIONS.has(field) ? string(sub.Name) : ""))];
   }));
   const system = {
+    keywordVersion: 1, keywordNeedsSource: false, keywordProperties: [], keywordComponents: [],
     sourceVersion: source.Version, sourceName: name, race: string(source.Race?.Name),
     reaction: positive(source.Re), impairment: positive(source.Be), attributes, skills,
     offensiveFocus: integer(source.OffOffset), defensiveFocus: integer(source.DefOffset),

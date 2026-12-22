@@ -6,6 +6,7 @@ import { planRetinue, retinueSource, syncRetinue } from "./retinue.js";
 import { convertNpc, isNpcFile, npcRetinue } from "./npc-import.js";
 import { energyRows } from "./energy.js";
 import { actorImportProfile, assertActorImportFormat } from "./campaign-view.js";
+import { keywordLabels } from "./keywords.js";
 
 export function chooseCharacterFile(label, { chooseFolder = false, profile = null } = {}) {
   const content = document.createElement("div");
@@ -79,7 +80,8 @@ function itemDetails(item) {
     data.attack != null && "AT/FK " + data.attack, data.parry != null && "PA " + data.parry,
     data.speed != null && "WGS " + data.speed, data.reload != null && "Laden " + data.reload,
     data.protection > 0 && "RS " + data.protection, data.equipped && "angelegt", data.carried && "getragen",
-    data.reach, data.weight > 0 && data.weight + " kg", data.description, data.properties].filter(Boolean).join(" · ");
+    data.reach, data.weight > 0 && data.weight + " kg", data.description, data.properties,
+    ...keywordLabels(data.keywordProperties).map(row => `${row.label}${row.inactive ? " [inaktiv]" : ""}: ${row.ruleText}`), data.tpKk && `TP/KK ${data.tpKk}`].filter(Boolean).join(" · ");
 }
 
 export function describeImport(current, imported) {
@@ -131,15 +133,37 @@ export async function updatePedipalpusActor(actor) {
       `<li>${escapeHtml(data.name)} · ${escapeHtml(data.system.companionKind)}</li>`).join("")}${removed.map(actor =>
       `<li>${escapeHtml(actor.name)} · Akteur und Token werden entfernt</li>`).join("")}</ul></details>` : "");
   const hasEnergy = energyRows(current.system).length || entries.length;
+  const needsKeywordSource = actor.items.some(item => item.system.keywordNeedsSource)
+    || Boolean(game.actors.find(member => member.getFlag("ucurifunke", "retinueOwner") === actor.id && member.system.keywordNeedsSource));
+  const keywordPreview = data.items.filter(item => current.items.some(old => old.system.sourceId && old.system.sourceId === item.system.sourceId))
+    .map(item => `<li><strong>${escapeHtml(item.name)}</strong>: ${keywordLabels(item.system.keywordProperties).map(row => escapeHtml(row.label) + (row.inactive ? " (inaktiv)" : "")).join(", ") || "Keine zugeordneten Eigenschaften"}${item.system.tpKk ? " · TP/KK " + escapeHtml(item.system.tpKk) : ""}</li>`).join("");
   const confirmed = await foundry.applications.api.DialogV2.input({
     classes: SYSTEM_DIALOG_CLASSES,
     window: { title: "Änderungen an " + actor.name }, position: { width: 560 },
-    content: `<div><div class="ucurifunke-import-preview">${preview}</div>
+    content: `<div><div class="ucurifunke-import-preview">${preview}</div><div data-keyword-preview hidden><p>Eigenschaften aus der gewählten Datei für eindeutig zugeordnete Gegenstände:</p><ul>${keywordPreview}</ul></div>
+      ${!npc ? `<label><input type="checkbox" name="onlyKeywords" ${needsKeywordSource ? "checked" : ""}> Nur Eigenschaften und fehlende Waffen-Regeldaten ergänzen</label><p class="hint">Dieser Modus erhält Spielwerte, Energien, Bilder und manuelle Änderungen. Gefolge wird ergänzt, aber weder angelegt noch entfernt.</p>` : ""}
       ${hasEnergy ? '<label><input type="checkbox" name="keepEnergy" checked> LE, AE, KE und Schadensübersicht beibehalten</label>' : ""}</div>`,
-    ok: { label: "Charakter aktualisieren" }, modal: true, rejectClose: false
+    ok: { label: "Charakter aktualisieren" }, modal: true, rejectClose: false,
+    render: (_event, dialog) => {
+      const checkbox = dialog.element.querySelector('[name="onlyKeywords"]');
+      if (!checkbox) return;
+      const refresh = () => {
+        dialog.element.querySelector(".ucurifunke-import-preview").hidden = checkbox.checked;
+        dialog.element.querySelector("[data-keyword-preview]").hidden = !checkbox.checked;
+        const energy = dialog.element.querySelector('[name="keepEnergy"]');
+        if (energy) energy.closest("label").hidden = checkbox.checked;
+      };
+      checkbox.addEventListener("change", refresh); refresh();
+    }
   });
   if (!confirmed || !actor.isOwner) return;
   if (JSON.stringify(snapshot()) !== JSON.stringify(current)) throw new Error("Der Charakter wurde zwischenzeitlich geändert. Bitte den Import erneut öffnen.");
+  if (!npc && [true, "true", "on", 1, "1"].includes(confirmed.onlyKeywords)) {
+    const { supplementKeywordSource } = await import("./keyword-migration.js");
+    const result = await supplementKeywordSource(actor, source);
+    ui.notifications.info(`Eigenschaften ergänzt: ${result.changed} Gegenstände. ${result.unmatched ? result.unmatched + " Einträge konnten nicht eindeutig zugeordnet werden und blieben unverändert." : "Spielstand beibehalten."}`);
+    return;
+  }
   if (planRetinue(actor, retinue).removed.map(a => a.id).join() !== removed.map(a => a.id).join()) {
     throw new Error("Das Gefolge wurde zwischenzeitlich geändert. Bitte den Import erneut öffnen.");
   }

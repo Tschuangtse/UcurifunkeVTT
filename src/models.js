@@ -7,6 +7,7 @@ const optionalInteger = () => new NumberField({ required: true, integer: true, n
 const flag = () => new BooleanField({ required: true, initial: false });
 const rows = fields => new ArrayField(new SchemaField(fields), { initial: [] });
 const attribute = () => ({ name: text(), key: text(), value: number() });
+const keywords = () => rows({ id: text(), name: text(), ruleText: text(), parameter: text(), isPresent: new BooleanField({ initial: true }) });
 
 export class BodyPartData extends foundry.abstract.TypeDataModel {
   static validateJoint(data) {
@@ -51,6 +52,8 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       hasIron: flag(), hasEndurance: flag(), armorTraining: flag(), naturalArmor: integer(0),
       companionArmor: optionalInteger(), companionKind: text(),
       companionDetails: rows({ name: text(), value: text() }),
+      keywordVersion: integer(0), keywordProperties: keywords(), keywordNeedsSource: flag(),
+      keywordComponents: rows({ name: text(), properties: text(), keywordProperties: keywords() }),
       conditions: rows({ name: text(), staged: flag(), active: flag(), suppressed: flag(),
         level: integer(0), suppression: integer(0) }),
       offensiveFocus: optionalInteger(), defensiveFocus: optionalInteger(), combatFocus: optionalInteger(),
@@ -73,6 +76,7 @@ export class EquipmentData extends foundry.abstract.TypeDataModel {
     return {
       sourceId: text(), group: text(), container: text(), quantity: integer(0, 1), weight: new NumberField({ min: 0, initial: 0 }),
       description: text(), properties: text(), carried: flag(), equipped: flag(), protection: integer(0),
+      keywordVersion: integer(0), keywordProperties: keywords(), keywordNeedsSource: flag(),
       mobilityPenalty: integer(0), assignedCarrier: flag()
     };
   }
@@ -83,6 +87,8 @@ export class WeaponData extends EquipmentData {
     return {
       ...super.defineSchema(),
       speed: optionalInteger(), reload: optionalInteger(), damage: text(), reach: text(), technique: text(),
+      tpKk: text(), damageIncludesAttributeBonus: new BooleanField({ initial: true }),
+      loadingSpeed: optionalInteger(), standardLoadingSpeed: optionalInteger(),
       mobilityTolerance: integer(0), attack: optionalInteger(), parry: optionalInteger(),
       preparedCheck: flag(), useAttackTicks: flag(), parryTicks: optionalInteger(),
       attackBreakdown: new ArrayField(integer(), { initial: [] }),

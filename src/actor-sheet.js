@@ -7,6 +7,8 @@ import { energyRows } from "./energy.js";
 import { openEnergyValue, openHealth, openRegeneration } from "./energy-dialogs.js";
 import { SYSTEM_DIALOG_CLASSES, mundaneTabsEnabled } from "./appearance.js";
 import { guiTabVisible } from "./gui-preferences.js";
+import { keywordLabels } from "./keywords.js";
+import { weaponDamage } from "./weapon-damage.js";
 import { parseCharacter } from "./import-data.js";
 import { createNpcActor, isNpcFile } from "./npc-import.js";
 import { dodgeCheck, dodgeValue, postRoll, prepareRoll, weaponCheck } from "./checks.js";
@@ -121,7 +123,9 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
     const items = this.actor.items.map(item => {
       const weapon = item.type === "weapon";
       return {
-        id: item.id, name: item.name, data: item.system, weapon, armor: item.system.group === "Rüstung",
+        id: item.id, name: item.name, data: { ...item.system.toObject(), damage: weapon ? weaponDamage(this.actor, item) : "" },
+        keywords: keywordLabels(item.system.keywordProperties), weapon, armor: item.system.group === "Rüstung",
+        keywordSearch: keywordLabels(item.system.keywordProperties).map(row => row.label).join(" "),
         attack: weapon && Number.isInteger(item.system.attack),
         parry: weapon && Number.isInteger(item.system.parry),
         attackMode: item.system.group === "Fernkampf" ? "FK" : "AT",
@@ -134,7 +138,9 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
     const visibleTabs = skillTabs.filter(tab => (tab.id !== "magic" || guiTabVisible("magic"))
       && (tab.id !== "clerical" || guiTabVisible("clerical")));
     return { ...context, data, sheetId: this.id, actorName: this.actor.name, actorImage: this.actor.img, energies: energyRows(data,{includeEmpty:true}), canEditValues: canEditValues(this.actor),
-      combatGroups, skillTabs: visibleTabs.map(tab => ({ ...tab, categoryTabs: tab.id === "munda" && mundaneTabsEnabled() })),
+      combatGroups, keywords: keywordLabels(data.keywordProperties),
+      keywordComponents: (data.keywordComponents ?? []).map(row => ({ ...row, keywords: keywordLabels(row.keywordProperties) })),
+      skillTabs: visibleTabs.map(tab => ({ ...tab, categoryTabs: tab.id === "munda" && mundaneTabsEnabled() })),
       hasRetinue: Boolean(retinue.length || pending), focus: combatFocus(this.actor),
       focusMin: -2, focusMax: 2,
       dodge: dodgeValue(this.actor), canDodge: this.actor.isOwner && dodgeValue(this.actor) != null,
@@ -458,7 +464,7 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
     target.disabled = true;
     try {
       const attackTarget = selectedAttackTarget(actor, check);
-      const weaponDamage = kind === "weapon" ? actor.items.get(item)?.system.damage : "";
+      const damage = kind === "weapon" ? weaponDamage(actor, actor.items.get(item)) : "";
       const weaponAttack = kind === "weapon";
       const selection = skill || weaponAttack ? getSelection(game, canvas) : null;
       const canBookTicks = selection?.token?.actor?.uuid === actor.uuid;
@@ -515,7 +521,7 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
       let bookedTicks;
       if (bookDodge) check.bookedTicks = await addActionTicks(dodgeSelection, 4, { game, canvas, actionId:"dodge" });
       if (bookTicks) bookedTicks = await addActionTicks(selection, check.ticks, { game, canvas, actionId:{AT:"melee",PA:"parry",FK:"ranged"}[check.mode] });
-      if (check.kind === "combat" && !check.title) check = linkAttack(actor, check, attackTarget, weaponDamage, bookTicks ? bookedTicks : attackTarget ? 0 : undefined);
+      if (check.kind === "combat" && !check.title) check = linkAttack(actor, check, attackTarget, damage, bookTicks ? bookedTicks : attackTarget ? 0 : undefined);
       await postRoll(actor, check, modifier);
     } catch (error) {
       ui.notifications.error(error.message);

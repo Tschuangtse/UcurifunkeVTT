@@ -12,6 +12,24 @@ https://github.com/Tschuangtse/UcurifunkeVTT/releases/latest/download/system.jso
 
 Für eine manuelle Installation den Inhalt des Release-ZIPs nach `Data/systems/ucurifunke` im Foundry-Benutzerdatenordner entpacken. Die Datei `system.json` muss direkt in diesem Ordner liegen. Foundry danach neu starten. Für eine Testwelt mit Ucurifunke sind die separaten Kampfmodule und Ucurifunke Checks nicht erforderlich. TickBasedCombat und Quick Combat Actions in dieser Welt deaktiviert lassen, damit die Bedienelemente nicht doppelt geladen werden.
 
+## Pedipalpus-Eigenschaften und Migration
+
+Der Import unterstützt die strukturierten `KeywordProperties` aus Pedipalpus 2026-12-20. ID, Name, Parameter, Aktivstatus und gespeicherter Regeltext werden als unabhängige Momentaufnahme übernommen. Eine ausdrücklich leere Liste oder deaktivierte Eigenschaft wird nicht aus Freitext oder Katalogvorgaben wiederhergestellt. Ältere Dateien ohne diese Liste bleiben importierbar; bekannte, vorangestellte Eigenschaftsbezeichnungen werden erkannt, beiläufige Erwähnungen im Fließtext nicht. Zusätzliche freie Texte bleiben erhalten. Dies gilt auch für Behälterinhalte, Gefolge, Chimärenbestandteile und eindeutig zugeordnete Gefolgswaffen.
+
+Die Eigenschaften stehen an Waffen und Rüstungen beziehungsweise in den Grundwerten des Gefolges; ihr Regeltext ist beim Darüberfahren lesbar. Inaktive Zuordnungen sind gekennzeichnet. Die Spielleitung kann die Zuordnungen im manuellen Werteeditor hinzufügen, deaktivieren, entfernen sowie Parameter und gespeicherte Regeltexte bearbeiten. Unter **Angriffe & Ausrüstung** stehen außerdem **TP/KK** und **Schaden enthält den Attributbonus bereits / manueller Endwert** zur Verfügung.
+
+Ladezeiten verwenden die aktiven IDs `weapon.ammunition` und `weapon.repeating`. TP/KK erhöht den Waffenschaden anhand der Körperkraft, mit aktiver `weapon.finesse` anhand des höheren Werts aus Körperkraft und Gewandtheit. Der Bonus wird aus den aktuellen Werten berechnet und im Schadensdialog berücksichtigt. Fertig berechnete Gefolgs-/NSC-Angriffe und manuelle Endwerte bekommen keinen zweiten Bonus. Andere Eigenschaften werden dargestellt; ihre Aufnahme allein erzeugt keine zusätzlichen Automatiken. Bereits in Pedipalpus eingerechnete Rüstungswerte werden nicht nochmals durch Eigenschaften erhöht.
+
+Beim ersten Laden durch die zuständige Spielleitung übernimmt die **Eigenschaftenmigration** vorhandene Akteure und unabhängige Token. IDs, Bilder, Ownership, Energien, Zustände, Tick-Overrides und bestehende Zahlenwerte bleiben erhalten. Originalangaben werden vor Änderungen in privaten Akteur-Flags (`keywordMigrationBackup`, bei späterer Quellergänzung `keywordSourceBackup`) gesichert. Eine Wiederholung setzt abgeschlossene Einträge nicht erneut um; eine unterbrochene Migration lässt sich beim nächsten Laden fortsetzen.
+
+Frühere Importe haben manche Quelldetails nicht gespeichert. Fehlende Eigenschaften oder TP/KK werden daher nicht aus ähnlich benannten Kataloggegenständen geraten. **Systemeinstellungen → Eigenschaftenmigration → Migrationsbericht anzeigen** listet betroffene Akteure und Token. Zum Ergänzen:
+
+1. Den bestehenden Charakter über seinen Importbutton öffnen und eine zugehörige Pedipalpus-Datei auswählen, vorzugsweise mit der neuen Version gespeichert.
+2. **Nur Eigenschaften und fehlende Waffen-Regeldaten ergänzen** aktiviert lassen. Bei ausstehenden Quelldetails ist dies vorausgewählt. Die Vorschau zeigt die eindeutig zugeordneten Gegenstände.
+3. Bestätigen. Der Spielstand wird beibehalten; Gegenstände werden anhand ihrer stabilen Quell-ID ergänzt. Bestehendes Gefolge und unabhängige Token werden berücksichtigt, aber weder neue Akteure angelegt noch vorhandene entfernt. Nicht eindeutige oder fehlende Zuordnungen bleiben unverändert und werden gemeldet.
+
+Abweichende manuelle Schadensformeln bleiben Endwerte ohne zusätzlichen Attributbonus. Ein bisher unveränderter Basis-Schaden kann anhand der passenden Quelle für TP/KK freigegeben werden. Individuelle Ladezeitangaben bleiben erhalten; eine noch unverändert gespeicherte Grundladezeit wird auf die korrekte effektive Ladezeit gebracht. Vorhandene Tick-Overrides haben weiterhin Vorrang. Für eine vollständige normale Charakteraktualisierung den Ergänzungsmodus abwählen.
+
 ## GUI Einstellungen
 
 Das unterste **Zahnrad** in der linken Systemleiste öffnet **GUI Einstellungen**, erreichbar auch über die Systemeinstellungen. Die Reiter **Charakterbogen**, **Töne** und **Token** bündeln die persönlichen Anzeigeoptionen. Der bisherige Einstellungsbutton im Bogenkopf entfällt. Bogendesign, Unterreiter für mundane Fertigkeiten, Sichtbarkeit der Magie-/Klerikal-Reiter und Würfelklänge werden für den jeweiligen Benutzer gespeichert und gelten für dessen Bögen. Der bisherige Würfelklang dient bis zur ersten eigenen Auswahl als Vorgabe.

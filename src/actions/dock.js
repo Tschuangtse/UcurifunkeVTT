@@ -7,6 +7,7 @@ import { applyConditionEffects } from "../conditions.js";
 import { dodgeFields, dodgeOptions, linkAttack, selectedAttackTarget } from "../combat-workflow.js";
 import { getCombatantInfo } from "../tick/data.js";
 import { getTimelineApp } from "../tick/state.js";
+import { weaponDamage } from "../weapon-damage.js";
 
 export class ActionDock {
   constructor({ getGame = () => game, getCanvas = () => globalThis.canvas, notify = message => ui.notifications.warn(message),
@@ -166,7 +167,7 @@ export class ActionDock {
       const ticks = parseCost(cost.ticks ?? cost);
       const booked = await this.applyTicks(selection, ticks, { game: this.getGame(), canvas: this.getCanvas(), actionId: id });
       await saveTickOverride(actor, id, cost.weaponId, ticks, cost.importedTicks);
-      if (adjusted) await postRoll(actor, linkAttack(actor, adjusted, target, weapon?.system.damage, booked ?? ticks), modifiers);
+      if (adjusted) await postRoll(actor, linkAttack(actor, adjusted, target, weaponDamage(actor, weapon), booked ?? ticks), modifiers);
       this.collapse();
     } catch (error) {
       console.error(`${MODULE_ID} | Handlung fehlgeschlagen`, error);

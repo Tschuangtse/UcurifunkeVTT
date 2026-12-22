@@ -1,4 +1,5 @@
 import { assignedRetinueEquipment } from "./import-data.js";
+import { sourceKeywords, creatureScope } from "./keywords.js";
 
 const GROUPS = { Animals: "Tier", Persons: "Person", Demons: "Dämon", Undead: "Untoter", Chimeras: "Chimäre",
   Elementals: "Elementar", Golems: "Golem" };
@@ -18,7 +19,7 @@ function detail(name, value) {
   return { name, value: typeof value === "number" ? String(value) : text(value) };
 }
 
-function attackItem(attack, index) {
+function attackItem(attack, index, sourceWeapon) {
   const name = text(attack.Name);
   const count = positive(attack.DamageDiceCount);
   const faces = positive(attack.DamageDiceSides) || 6;
@@ -26,14 +27,17 @@ function attackItem(attack, index) {
   const damage = text(attack.DamageExpression) || (count ? count + "W" + faces + (bonus > 0 ? "+" + bonus : bonus || "") : String(bonus));
   const reach = text(attack.Ranges) || text(attack.DistanceExpression) ||
     [attack.IsShort && "Kurz", attack.IsMedium && "Mittel", attack.IsLong && "Lang"].filter(Boolean).join(" / ");
+  const keywords = sourceKeywords(sourceWeapon ?? { SpecialProperties: attack.SpecialEffects }, "weapon");
   return { type: "weapon", name: name || "Angriff", system: {
     sourceId: "attack:" + name + ":" + index, group: attack.IsRanged ? "Fernkampf" : "Nahkampf", quantity: 1,
     attack: typeof attack.AttackValue === "number" ? integer(attack.AttackValue) : null,
     parry: attack.IsRanged || typeof attack.ParryValue !== "number" ? null : integer(attack.ParryValue),
     damage, reach, speed: positive(attack.AttackTicks), reload: attack.IsRanged ? positive(attack.ReloadTicks) : null,
     preparedCheck: true, parryTicks: positive(attack.ParryTicks ?? 4), carried: true,
+    keywordVersion: 1, keywordNeedsSource: false, keywordProperties: keywords.keywordProperties,
+    tpKk: text(attack.TpKk), damageIncludesAttributeBonus: true,
     description: [text(attack.Notes), text(attack.SpecialEffects)].filter(Boolean).join("\n"),
-    properties: text(attack.WeaponDamageType)
+    properties: [text(attack.WeaponDamageType), keywords.properties].filter(Boolean).join("\n")
   } };
 }
 
@@ -56,6 +60,10 @@ export function convertRetinue(source) {
     const plantOnly = field === "Chimeras" && components.length > 0 && components.every(row => row.Kind === 1 || row.Kind === "Plant");
     const categoryName = plantOnly ? "Pflanzenchimäre" : field === "Chimeras" && components.some(row => row.Kind === 2 || row.Kind === "Demon")
       ? "Daimonid" : category;
+    const scope = creatureScope(categoryName);
+    const keywords = sourceKeywords({ ...member, SpecialProperties: member.SpecialProperties ?? (scope === "animal" ? member.Description : "") }, scope);
+    const keywordComponents = components.map(component => ({ name: text(component.Name),
+      ...sourceKeywords(component, "chimera") }));
     const primary = plantOnly ? [] : Object.entries(ATTRIBUTES).map(([key, name]) => ({
       name, key, value: integer(member[key]), kind: "primary"
     }));
@@ -79,11 +87,16 @@ export function convertRetinue(source) {
     if (!plantOnly) for (const [key, name, value] of baseValues) {
       if (typeof value === "number" && !derived.some(row => row.key === key)) derived.push({ key, name, value });
     }
-    const attacks = plantOnly ? [] : list(member.Attacks).map(attackItem);
+    const assignedWeapons = ["MeleeWeapons", "ParryWeapons", "RangedWeapons"].flatMap(key => list(source[key]))
+      .filter(weapon => id && text(weapon.CarrierAnimalId) === id);
+    const attacks = plantOnly ? [] : list(member.Attacks).map((attack, index) => {
+      const matches = assignedWeapons.filter(weapon => text(weapon.Name) === text(attack.WeaponSourceName || attack.Name));
+      return attackItem(attack, index, matches.length === 1 ? matches[0] : undefined);
+    });
     const equipment = assignedRetinueEquipment(source, id);
     const details = [
       detail("Größenklasse", member.SizeClass), detail("Gewicht", member.Weight),
-      detail("Beschreibung", member.Description), detail("Besondere Eigenschaften", member.SpecialProperties),
+      detail("Beschreibung", member.Description), detail("Besondere Eigenschaften", keywords.properties),
       detail("Schwächen", member.Weaknesses), detail("Notizen", member.Notes),
       detail("Domäne", member.Domain), detail("Material", member.MaterialAndRaising),
       detail("Bestandteile", components.map(row => (row.Quantity ?? 1) + " × " + text(row.Name)).join(", ")),
@@ -96,6 +109,7 @@ export function convertRetinue(source) {
       .map(([name, current, max]) => detail(name, current + " / " + max));
     return { sourceKey, data: { name, type: "retinue", prototypeToken: { name, actorLink: true },
       system: { sourceName: name, race: text(member.Species) || text(member.Race?.Name),
+        keywordVersion: 1, keywordNeedsSource: false, keywordProperties: keywords.keywordProperties, keywordComponents,
         companionKind: categoryName, companionDetails: [...resources, ...details],
         attributes, skills, derived, reaction: positive(member.Reaction), impairment: positive(member.Impairment),
         energies: resources.map(({ name, value }) => {
@@ -112,7 +126,7 @@ export function convertRetinue(source) {
 export function retinueSource(source) {
   const data = Object.fromEntries(Object.keys(GROUPS).map(key => [key, list(source[key])]));
   const ids = new Set(Object.values(data).flat().map(member => text(member.InventoryId)).filter(Boolean));
-  for (const key of ["GeneralItems", "InventoryContainers", "Armors", "Ammunitions"]) {
+  for (const key of ["GeneralItems", "InventoryContainers", "Armors", "Ammunitions", "MeleeWeapons", "ParryWeapons", "RangedWeapons"]) {
     data[key] = list(source[key]).filter(row => ids.has(text(row.CarrierAnimalId)));
   }
   data.authoritative = Array.isArray(source.authoritative) ? source.authoritative

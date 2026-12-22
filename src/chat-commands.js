@@ -1,3 +1,4 @@
+import { weaponDamage } from "./weapon-damage.js";
 import { applyCheckEffects } from "./effect-values.js";
 import { postRoll, prepareRoll } from "./checks.js";
 import { linkAttack, selectedAttackTarget } from "./combat-workflow.js";
@@ -55,7 +56,7 @@ export function registerCheckCommands(commands) {
         const target = actor?.isOwner && selectedAttackTarget(actor, check);
         if (target) {
           const weapon = actor.items.find(item => item.type === "weapon" && item.name === check.weapon);
-          check = linkAttack(actor, check, target, weapon?.system.damage, 0);
+          check = linkAttack(actor, check, target, weaponDamage(actor, weapon), 0);
         }
         const modifiers = await prepareRoll(check);
         if (modifiers) await postRoll(actor || null, check, modifiers, chatData.speaker);

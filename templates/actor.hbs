@@ -4,6 +4,11 @@
       <input type="search" aria-label="{{label}}" placeholder="{{label}}">
     </label>
   {{/inline}}
+  {{#*inline "keywordRows"}}
+    {{#if entries.length}}<div class="ucurifunke-keywords">{{#each entries}}
+      <span class="ucurifunke-keyword{{#if inactive}} is-inactive{{/if}}" title="{{ruleText}}{{#if inactive}} · Inaktiv{{/if}}">{{label}}{{#if inactive}} <small>(inaktiv)</small>{{/if}}</span>
+    {{/each}}</div>{{/if}}
+  {{/inline}}
   {{#*inline "skillRows"}}
     {{#each groups}}
       <section class="ucurifunke-group" data-filter-group="{{name}}">
@@ -53,7 +58,7 @@
         <h3>{{name}}</h3>
         <ul class="ucurifunke-rows">
           {{#each rows}}
-            <li class="ucurifunke-row is-item" data-filter-row="{{../name}} {{name}} {{data.container}} {{data.technique}}">
+            <li class="ucurifunke-row is-item" data-filter-row="{{../name}} {{name}} {{data.container}} {{data.technique}} {{keywordSearch}} {{data.properties}}">
               <div class="ucurifunke-row-name">
                 <span title="{{data.description}}">{{name}}</span>
                 <small class="ucurifunke-item-details">
@@ -63,6 +68,8 @@
                   {{#each tickFields}}<span>{{label}} {{ticks}} Ticks</span>{{/each}}
                   {{#if data.protection}}<span>RS {{data.protection}}</span>{{/if}}
                 </small>
+                {{> keywordRows entries=keywords}}
+                {{#if data.properties}}<small class="ucurifunke-property-text">{{data.properties}}</small>{{/if}}
               </div>
               <small class="ucurifunke-row-meta" aria-label="Anzahl {{data.quantity}}">×{{data.quantity}}</small>
               {{#if @root.canEdit}}{{#unless data.assignedCarrier}}
@@ -195,6 +202,12 @@
           </dl>
         </section>
       {{/if}}
+      {{#if keywords.length}}<section class="ucurifunke-overview-group" data-filter-group="Besondere Eigenschaften">
+        <h3>Besondere Eigenschaften</h3><div data-filter-row="{{#each keywords}}{{label}} {{/each}}">{{> keywordRows entries=keywords}}</div>
+      </section>{{/if}}
+      {{#each keywordComponents}}<section class="ucurifunke-overview-group" data-filter-group="Bestandteil {{name}}">
+        <h3>Bestandteil: {{name}}</h3><div data-filter-row="{{name}} {{#each keywords}}{{label}} {{/each}}">{{> keywordRows entries=keywords}}{{properties}}</div>
+      </section>{{/each}}
       {{#if companionDetails.length}}
         <section class="ucurifunke-overview-group" data-filter-group="Gefolgedaten">
           <h3>{{detailLabel}}</h3>

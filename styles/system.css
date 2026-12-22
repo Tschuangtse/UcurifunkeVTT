@@ -672,3 +672,11 @@ html[data-ucurifunke-design] .ucurifunke-object-sheet .window-content .ucurifunk
 .uq-facing-preview-arrow.is-material { --facing-shape:polygon(50% 100%,0 0,50% 23%,100% 0); width:20px; height:24px; }
 #scene-controls button[data-control=ucurifunkeGuiSettings] { background:var(--control-bg-color,#282631); border:1px solid #464153; box-shadow:none; outline:none; }
 #scene-controls button[data-control=ucurifunkeGuiSettings]:is(:hover,:focus-visible) { border-color:#82addb; outline:1px solid #82addb; outline-offset:-1px; }
+.ucurifunke-keywords { display:flex; flex-wrap:wrap; gap:.3rem; margin:.35rem 0; }
+.ucurifunke-keyword { display:inline-block; padding:.15rem .4rem; border:1px solid var(--uc-line,#8888); border-radius:4px; background:var(--uc-surface,#80808018); color:inherit; font-size:.8rem; line-height:1.35; cursor:help; }
+.ucurifunke-keyword.is-inactive { border-style:dashed; opacity:.7; }
+.ucurifunke-keyword.is-inactive > small { font-style:italic; }
+.ucurifunke-property-text { display:block; white-space:pre-wrap; overflow-wrap:anywhere; }
+.uq-keyword-edit-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1.5fr) auto 2rem; gap:.5rem; border-top:1px solid var(--uc-line,#8888); padding-top:.5rem; margin-top:.5rem; }
+.uq-keyword-edit-row .uq-manual-wide { grid-column:1/-1; }
+.uq-keyword-editor summary { cursor:pointer; padding:.35rem 0; }
