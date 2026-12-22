@@ -48,7 +48,7 @@ function build(hud,root){
  const menu=document.createElement('div');menu.className='uq-token-radial';menu.dataset.tokenId=hud.document.id;menu.setAttribute('role','group');menu.ariaLabel='Token-Schnellzugriffe';menu.style.width=menu.style.height=layout.size+'px';
  const background=document.createElementNS(svgNS,'svg');background.classList.add('uq-radial-background');background.setAttribute('viewBox',`0 0 ${layout.size} ${layout.size}`);background.setAttribute('aria-hidden','true');menu.append(background);
  for(const section of layout.sections){
-  const path=document.createElementNS(svgNS,'path');path.setAttribute('d',sectorPath(layout.center,layout.radius-38,layout.outer,section.angle-57,section.angle+57));path.style.setProperty('--uq-sector',section.color);background.append(path);
+  const path=document.createElementNS(svgNS,'path');path.setAttribute('d',sectorPath(layout.center,layout.inner,layout.outer,section.angle-57,section.angle+57));path.style.setProperty('--uq-sector',section.color);background.append(path);
   const group=document.createElement('section');group.className='uq-radial-section';group.dataset.radialSection=section.id;group.ariaLabel=section.label;group.style.setProperty('--uq-sector',section.color);
   const heading=document.createElement('span');heading.className='uq-radial-label';heading.textContent=section.label;heading.style.left=section.labelPoint.x+'px';heading.style.top=section.labelPoint.y+'px';group.append(heading);
   groups[section.id].forEach((control,i)=>{labelControl(control,hud);control.classList.add('uq-radial-control');control.style.left=section.controls[i].x+'px';control.style.top=section.controls[i].y+'px';group.append(control);});menu.append(group);
