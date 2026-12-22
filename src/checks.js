@@ -8,7 +8,7 @@ import { applyConditionEffects, conditionEffects, situationalConditionOptions } 
 
 export function evaluateCheck(check, dice, modifier = 0, confirmation) {
   const target = check.value + modifier;
-  if (check.title === "Ausweichen" || check.mode === "AT" && check.exchange?.mode === "AT") {
+  if (check.title === "Ausweichen" || check.mode === "AT" && check.exchange?.mode === "AT" && check.exchange.target) {
     const quality = target - dice[0];
     return { quality, success: quality >= 0 && (check.opposedQuality == null || quality > check.opposedQuality),
       critical: false, fumble: false };
@@ -201,7 +201,7 @@ export async function postRoll(actor, check, modifiers = {}, speaker) {
   const combat = check.kind === "combat";
   const roll = await new Roll(combat ? "1d20" : "3d20").evaluate();
   const dice = roll.dice[0].results.map(die => die.result);
-  const opposed = check.title === "Ausweichen" || check.exchange?.mode === "AT";
+  const opposed = check.title === "Ausweichen" || check.exchange?.mode === "AT" && check.exchange.target;
   const confirmation = combat && !opposed && [1, 20].includes(dice[0]) ? await new Roll("1d20").evaluate() : null;
   const result = evaluateCheck(check, dice, modifiers.bonus - modifiers.penalty, confirmation?.total);
   const content = renderCheckCard(check, dice, modifiers, result, confirmation?.total);

@@ -37,6 +37,12 @@ export function modifiedValue(base, changes, { ticks = false } = {}) {
 }
 
 export function effectClock(combat) { return Number(combat?.getFlag("ucurifunke", "totalTicks") ?? 0); }
+export function effectPosition(effect, now, ticks) {
+  if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks > 1000000) throw new Error("Bitte eine ganze Tickzahl zwischen 0 und 1.000.000 eingeben.");
+  const nextAt = now + ticks;
+  if (!effect.permanent && nextAt > effect.expiresAt) throw new Error("Die nächste Auslösung muss innerhalb der verbleibenden Effektdauer liegen.");
+  return nextAt;
+}
 export function remainingDuration(effect, now) { return effect.permanent ? null : Math.max(0, effect.expiresAt - now); }
 export function expiredEffect(effect, now) {
   if (effect.permanent || effect.expiresAt == null || !effect.combatId) return false;

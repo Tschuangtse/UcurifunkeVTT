@@ -34,8 +34,8 @@ export function selectedAttackTarget(actor, check) {
 }
 
 export function linkAttack(actor, check, target, damage, bookedTicks) {
-  const exchange = target && { type: "attack", mode: check.mode, target: target.uuid, attacker: actor.uuid, damage: damage || "" };
-  return { ...check, bookedTicks, ...(exchange ? { targetName: target.name, exchange } : {}) };
+  const exchange = ["AT", "FK"].includes(check.mode) && { type: "attack", mode: check.mode, ...(target ? { target: target.uuid } : {}), attacker: actor.uuid, damage: damage || "" };
+  return { ...check, bookedTicks, ...(target ? { targetName: target.name } : {}), ...(exchange ? { exchange } : {}) };
 }
 
 export function damageFormula(input) {
@@ -59,24 +59,24 @@ function exchangeData(message) {
 
 function canRespond(message) {
   const attack = exchangeData(message);
-  if (attack?.type !== "attack" || !attack.success || !message.isContentVisible || message.blind || message.whisper.length) return null;
-  const token = foundry.utils.fromUuidSync(attack.target);
-  if (!token?.actor || token.hidden) return null;
-  const responses = game.messages.filter(other => !other.blind && !other.whisper.length
-    && exchangeData(other)?.attack === message.id).map(exchangeData);
+  if (attack?.type !== "attack" || !attack.success || !(attack.quality >= 0) || !message.isContentVisible || message.blind || message.whisper.length) return null;
+  const target = attack.target && foundry.utils.fromUuidSync(attack.target);
+  const token = target?.actor && !target.hidden ? target : null;
+  const responses = game.messages.filter(other => !other.blind && !other.whisper.length && exchangeData(other)?.attack === message.id).map(exchangeData);
   const defense = responses.find(response => response.type === "defense");
   const damage = responses.some(response => response.type === "damage");
   const attacker = foundry.utils.fromUuidSync(attack.attacker);
-  return { attack, token, defender: effectiveActor(token.actor, token), attacker, defense, damage };
+  return { attack, token, defender: token && effectiveActor(token.actor, token), attacker, defense, damage,
+    canDefend: Boolean(token && !message.blind && !message.whisper.length) };
 }
 
 function allowed(state, action) {
   if (!state) return false;
-  if (action === "dodge") return !state.defense && state.attack.mode === "AT" && Number.isInteger(state.attack.quality)
+  if (action === "dodge") return state.canDefend && !state.damage && !state.defense && state.attack.mode === "AT" && Number.isInteger(state.attack.quality)
     && Boolean(dodgeCheck(state.defender)) && Boolean(reactionCombatant(state.token))
     && (game.user.isGM || state.defender.isOwner);
-  if (action === "parry" || action === "skip") return !state.defense && (game.user.isGM || state.defender.isOwner);
-  return action === "damage" && state.defense && !state.defense.success && !state.damage
+  if (action === "parry" || action === "skip") return state.canDefend && !state.damage && !state.defense && (game.user.isGM || state.defender.isOwner);
+  return action === "damage" && !state.defense?.success && !state.damage
     && (game.user.isGM || state.attacker?.isOwner);
 }
 
@@ -132,24 +132,30 @@ async function respond(message, action) {
   if (action === "damage") {
     const options = await foundry.applications.api.DialogV2.input({
       classes: SYSTEM_DIALOG_CLASSES,
-      window: { title: "Schaden gegen " + token.name }, modal: true, rejectClose: false,
+      window: { title: token ? "Schaden gegen " + token.name : "Schaden würfeln" }, modal: true, rejectClose: false,
       content: `<div class="form-group"><label for="ucurifunke-damage">Schaden</label>
-        <input id="ucurifunke-damage" name="damage" required value="${escapeHtml(attack.damage)}"></div>`,
+        <input id="ucurifunke-damage" name="damage" required value="${escapeHtml(attack.damage)}"></div>
+        <div class="form-group"><label for="ucurifunke-damage-modifier">Schadensmodifikator</label>
+        <input id="ucurifunke-damage-modifier" name="modifier" type="number" step="1" min="-1000000" max="1000000" value="0" required></div>`,
       ok: { label: "Schaden würfeln" }
     });
     if (!options) return;
     const current = ensure(message, action);
-    const formula = damageFormula(options.damage);
+    const modifier = Number(options.modifier);
+    if (!Number.isSafeInteger(modifier) || Math.abs(modifier) > 1000000) throw new Error("Bitte einen ganzzahligen Schadensmodifikator eingeben.");
+    const baseFormula = damageFormula(options.damage);
+    const formula = baseFormula && `(${baseFormula})${modifier < 0 ? "" : "+"}${modifier}`;
     if (!formula) throw new Error("Bitte eine Schadensangabe wie 2W6+4 oder 5 eingeben.");
     const roll = await new foundry.dice.Roll(formula).evaluate();
     ensure(message, action);
-    const protection = armorProtection(current.defender);
+    const protection = current.defender ? armorProtection(current.defender) : 0;
     const total = Math.max(0, roll.total - protection);
     return postResponse(attacker, message, "damage", `<article class="ucurifunke-check-card">
-      <header>Schaden gegen <strong>${escapeHtml(token.name)}</strong></header>
-      <div>${escapeHtml(options.damage)} · Trefferpunkte: <strong>${roll.total}</strong></div>
-      <div>Rüstungsschutz: <strong>${protection}</strong></div>
-      <footer><strong>Schadenspunkte: ${total}</strong></footer></article>`, [roll]);
+      <header>Schaden${token ? ` gegen <strong>${escapeHtml(token.name)}</strong>` : ""}</header>
+      <div>${escapeHtml(options.damage)} · Modifikator: ${modifier >= 0 ? "+" : ""}${modifier}</div>
+      <div>Trefferpunkte: <strong>${roll.total}</strong></div>
+      ${current.defender ? `<div>Rüstungsschutz: <strong>${protection}</strong></div>` : ""}
+      <footer><strong>${current.defender ? "Schadenspunkte" : "Summe"}: ${total}</strong></footer></article>`, [roll]);
   }
 
   const checks = [

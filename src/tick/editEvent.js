@@ -10,6 +10,7 @@ function toInteger(value, fallback = 0) {
 export async function editEvent(sourceData, callback) {
   const data = { ...sourceData };
   data.isNew = !Object.hasOwn(data, "id");
+  if (data.isEvent && toInteger(data.ffwd, 0) < 1) data.ffwd = 8;
 
   const title = data.isEvent
     ? (data.isNew ? t("newEvent") : t("editEvent"))
@@ -25,6 +26,17 @@ export async function editEvent(sourceData, callback) {
     content,
     modal: true,
     rejectClose: false,
+    render: (_event, dialog) => {
+      const repeating = dialog.element.querySelector('[name="repeating"]');
+      const interval = dialog.element.querySelector('[name="ffwd"]');
+      if (!repeating || !interval) return;
+      const refresh = () => {
+        interval.closest("label").hidden = !repeating.checked;
+        interval.disabled = !repeating.checked;
+      };
+      repeating.addEventListener("change", refresh);
+      refresh();
+    },
     ok: {
       label: t("ok"),
       icon: "fa-solid fa-check"

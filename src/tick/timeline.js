@@ -51,6 +51,7 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
     },
     actions: {
       triggerEffect: this._onTriggerEffect,
+      editEffectTicks: this._onEditEffectTicks,
       removeEffect: this._onRemoveEffect,
       timelineHelp: this._onHelp,
       addEvent: this._onAddEvent,
@@ -101,6 +102,23 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static async _onRemoveEffect(_event, target) {
     const { requestAutomation } = await import("../automation-queue.js");
     try { await requestAutomation("effectRemove", target.dataset.tokenUuid, {id:target.dataset.effectId}); }
+    catch (error) { ui.notifications.error(error.message); }
+    await this.render();
+  }
+
+  static async _onEditEffectTicks(_event, target) {
+    if (!game.user.isGM) return;
+    const { requestAutomation } = await import("../automation-queue.js");
+    const result = await foundry.applications.api.DialogV2.input({
+      classes: SYSTEM_DIALOG_CLASSES, window: { title: "Effekt · aktuelle Ticks" }, modal: true, rejectClose: false,
+      content: `<p>Nur die nächste Auslösung wird verschoben. Intervall und Dauer bleiben erhalten.</p>
+        <div class="form-group"><label>Aktuelle Ticks</label><input name="ticks" type="number" min="0" max="1000000" step="1" required value="${Number(target.dataset.ticks)}"></div>`,
+      ok: { label: "Speichern" }
+    });
+    if (!result) return;
+    try { await requestAutomation("effectPosition", target.dataset.tokenUuid, {
+      id: target.dataset.effectId, expectedNextAt: Number(target.dataset.nextAt), ticks: Number(result.ticks)
+    }); }
     catch (error) { ui.notifications.error(error.message); }
     await this.render();
   }
@@ -240,7 +258,7 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isEvent: true,
       ticks: 100,
       ffwd: 1,
-      repeating: true,
+      repeating: false,
       notes: ""
     };
 

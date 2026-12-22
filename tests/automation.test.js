@@ -75,6 +75,30 @@ test("request owners cannot spoof GM authority or inject a persisted damage plan
 function template(id,definition) {return doc(id,{documentName:"Item",type:"effect",name:id,system:{toObject:()=>clone(definition)},testUserPermission:()=>true});}
 const regen={kind:"periodic",interval:20,duration:40,recurring:true,permanent:false,changes:[{target:"LE",mode:"add",value:4}]};
 
+test("editing an effect position preserves interval, expiry and resources and rejects stale or unauthorized changes", async () => {
+  setup();
+  const target = token("patient", actor("patientActor", "npc", 10, 30));
+  const source = template("regen", regen);
+  const id = await requestAutomation("effectApply", target.uuid, { sourceUuid: source.uuid });
+  const before = clone(target.getFlag("ucurifunke", "effects")[0]);
+  await combat.setFlag("ucurifunke", "totalTicks", 5);
+  await requestAutomation("effectPosition", target.uuid, { id, expectedNextAt: 20, ticks: 3 });
+  const after = target.getFlag("ucurifunke", "effects")[0];
+  assert.deepEqual(after, { ...before, nextAt: 8 });
+  assert.equal(target.actor.system.energies[0].value, 10);
+  const original = console.error; console.error = () => {};
+  try {
+    await assert.rejects(requestAutomation("effectPosition", target.uuid, { id, expectedNextAt: 20, ticks: 10 }), /inzwischen/);
+    await assert.rejects(requestAutomation("effectPosition", target.uuid, { id, expectedNextAt: 8, ticks: 100 }), /Effektdauer/);
+    const requestId = "PositionTest0001";
+    await player.setFlag("ucurifunke", `automationRequests.${requestId}`, { kind: "effectPosition", target: target.uuid,
+      payload: { id, expectedNextAt: 8, ticks: 2 }, status: "pending", at: 1 });
+    await processAutomation();
+    assert.equal(player.getFlag("ucurifunke", `automationRequests.${requestId}`).status, "error");
+  } finally { console.error = original; }
+  assert.equal(target.getFlag("ucurifunke", "effects")[0].nextAt, 8);
+});
+
 test("periodic effects never apply automatically and an expiry pulse executes once even with duplicate clicks",async()=>{
   setup();const target=token("patient",actor("patientActor","npc",10,30));const source=template("regen",regen);
   const anchor=doc("anchor",{name:"anchor",parent:combat,flags:{ucurifunke:{data:JSON.stringify({ticks:0})}}});combat.combatants.set(anchor.id,anchor);

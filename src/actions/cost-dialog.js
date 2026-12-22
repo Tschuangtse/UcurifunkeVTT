@@ -84,7 +84,8 @@ export async function requestCost(action, selection) {
   fields.append(preview);
   content.append(fields);
 
-  return foundry.applications.api.DialogV2.prompt({
+  const remembered = globalThis.game?.user?.getFlag?.("ucurifunke", "actionWeaponChoices")?.[owner?.id]?.[action.id];
+  const result = await foundry.applications.api.DialogV2.prompt({
     classes: [...SYSTEM_DIALOG_CLASSES, "uqca-cost-dialog"],
     window: { title: `${action.name} – Tickkosten` },
     position: { width: Math.min(520, (globalThis.innerWidth ?? 544) - 24) },
@@ -135,7 +136,7 @@ export async function requestCost(action, selection) {
         catch (error) { ui.notifications.error(error.message); }
       });
       if (select) {
-        select.value = choices[0].id;
+        select.value = remembered === "" || choices.some(choice => choice.id === remembered) ? remembered : choices[0].id;
         select.addEventListener("change", updateCost);
       }
       updateCost();
@@ -146,6 +147,10 @@ export async function requestCost(action, selection) {
       }
     }
   });
+  if (result && owner?.id && choices.length && globalThis.game?.user?.setFlag) {
+    await game.user.setFlag("ucurifunke", `actionWeaponChoices.${owner.id}.${action.id}`, result.weaponId ?? "");
+  }
+  return result;
 }
 
 export async function saveTickOverride(actor, actionId, weaponId, ticks, importedTicks) {

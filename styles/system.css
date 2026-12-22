@@ -8,7 +8,7 @@
   flex: 1;
   min-height: 0;
 }
-.ucurifunke-character [hidden] { display: none !important; }
+.ucurifunke-character [hidden], .ucurifunke-dialog [hidden] { display: none !important; }
 .ucurifunke-campaign-window .window-content { max-height: 82vh; overflow: auto; }
 .ucurifunke-ap-layout { display: grid; gap: .65rem; }
 .ucurifunke-ap-layout.can-edit { grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr); }

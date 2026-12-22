@@ -1,5 +1,5 @@
 import { automationAuthority, registerAutomation, requestAutomation, updateActorOnce, serializeAutomation } from "./automation-queue.js";
-import { validateEffect, effectClock, tokenEffects, expiredEffect, modifiedValue } from "./effect-rules.js";
+import { validateEffect, effectClock, tokenEffects, expiredEffect, modifiedValue, effectPosition } from "./effect-rules.js";
 import { resourceValue, resourceChange } from "./resource-updates.js";
 import { forwardPartDamage } from "./segments.js";
 import { SYSTEM_DIALOG_CLASSES } from "./appearance.js";
@@ -37,6 +37,17 @@ registerAutomation("effectApply", async request => {
 
 registerAutomation("effectRemove", async ({ document: token, payload }) => {
   await token.setFlag("ucurifunke", "effects", tokenEffects(token).filter(effect => effect.id !== payload.id));
+});
+
+registerAutomation("effectPosition", async ({ document: token, payload, user }) => {
+  if (!user.isGM) throw new Error("Nur die Spielleitung kann Effektpositionen bearbeiten.");
+  const effect = tokenEffects(token).find(entry => entry.id === payload.id);
+  if (!effect || effect.kind !== "periodic") throw new Error("Der Effekt ist nicht mehr in der Zeitleiste vorhanden.");
+  if (effect.nextAt !== payload.expectedNextAt) throw new Error("Die Effektposition wurde inzwischen geändert. Bitte erneut öffnen.");
+  const combat = game.combats.get(effect.combatId);
+  if (!combat) throw new Error("Der zugehörige Kampf ist nicht mehr vorhanden.");
+  const nextAt = effectPosition(effect, effectClock(combat), payload.ticks);
+  await token.setFlag("ucurifunke", "effects", tokenEffects(token).map(entry => entry.id === effect.id ? { ...entry, nextAt } : entry));
 });
 
 function readTarget(actor, target) {
@@ -120,7 +131,8 @@ export async function applyEffectTemplate(token, item) {
         const form=dialog.element.querySelector("form")??dialog.element;
         const permanent=form.querySelector('[name="permanent"]'),duration=form.querySelector('[name="duration"]'),interval=form.querySelector('[name="interval"]');
         const refresh=()=>{
-          duration.readOnly=permanent.checked;
+          duration.closest("label").hidden=permanent.checked;
+          duration.disabled=permanent.checked;
           duration.min=String(!permanent.checked&&interval?Math.max(1,Number(interval.value)||1):1);
           duration.setCustomValidity(!permanent.checked&&interval&&Number(duration.value)<Number(interval.value)?"Die Dauer muss mindestens ein Intervall umfassen.":"");
           const submit=dialog.element.querySelector('[data-action="ok"]');
@@ -132,7 +144,7 @@ export async function applyEffectTemplate(token, item) {
   if (!result) return;
   await requestAutomation("effectApply", token.uuid, { sourceUuid: item.uuid, options: {
     recurring: source.kind === "periodic" && bool(result.recurring), interval: source.kind === "periodic" ? Number(result.interval) : source.interval,
-    duration: Number(result.duration), permanent: bool(result.permanent)
+    duration: bool(result.permanent) ? source.duration : Number(result.duration), permanent: bool(result.permanent)
   } });
 }
 

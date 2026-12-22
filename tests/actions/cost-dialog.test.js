@@ -75,3 +75,37 @@ test("weapon changes and submission read the recreated DialogV2 form", async t =
   const selection = { combatant: { name: "Test", actor: { items } }, token: {} };
   assert.deepEqual(await requestCost(ACTIONS.get("melee"), selection), { ticks: 6, importedTicks: 8 });
 });
+
+test("last weapon preference is persisted per user, actor and action, with safe fallback after deletion", async t => {
+  const previous = { document: globalThis.document, foundry: globalThis.foundry, game: globalThis.game };
+  t.after(() => Object.assign(globalThis, previous));
+  globalThis.document = { createElement: tag => new Element(tag) };
+  const users = new Map(); let user = "one", choose = "sword", cancelled = false;
+  const owner = { id: "actorA", items: ["unarmed", "sword"].map(id => ({ id, name: id, type: "weapon", system: { group: "Nahkampf", carried: true, speed: id === "sword" ? 6 : 8, parry: 12, parryTicks: 4 } })) };
+  const saved = () => { if (!users.has(user)) users.set(user, {}); return users.get(user); };
+  globalThis.game = { user: { getFlag: () => saved(), setFlag: async (_scope, path, value) => {
+    const [, actorId, actionId] = path.split("."); (saved()[actorId] ??= {})[actionId] = value;
+  } } };
+  const seen = [];
+  globalThis.foundry = { applications: { api: { DialogV2: { prompt: async config => {
+    const select = { value: "", addEventListener() {}, focus() {} };
+    const field = { value: "", addEventListener() {}, reportValidity: () => true };
+    const reset = { addEventListener() {} };
+    config.render(null, { element: { querySelector: selector => selector.startsWith("select") ? select : selector === "[data-reset-ticks]" ? reset : selector === "[data-effect-tick-preview]" ? null : field } });
+    seen.push(select.value);
+    if (cancelled) return null;
+    select.value = choose;
+    return config.ok.callback(null, { form: { elements: { namedItem: name => name === "weapon" ? select : field } } });
+  } } } } };
+  const selection = { combatant: { actor: owner, name: "Test" }, token: {} };
+  await requestCost(ACTIONS.get("melee"), selection);
+  assert.equal(saved().actorA.melee, "sword");
+  cancelled = true;
+  await requestCost(ACTIONS.get("melee"), selection);
+  await requestCost(ACTIONS.get("parry"), selection);
+  owner.id = "actorB"; await requestCost(ACTIONS.get("melee"), selection);
+  owner.id = "actorA"; user = "two"; await requestCost(ACTIONS.get("melee"), selection);
+  user = "one"; owner.items = owner.items.slice(0, 1); await requestCost(ACTIONS.get("melee"), selection);
+  assert.deepEqual(seen, ["unarmed", "sword", "unarmed", "unarmed", "unarmed", "unarmed"]);
+  assert.equal(saved().actorA.melee, "sword", "cancellation does not replace the saved preference");
+});

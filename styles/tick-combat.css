@@ -354,6 +354,8 @@
 .uq-effect-card .uq-effect-duration { display:flex; align-items:center; gap:.35rem; width:max-content; max-width:100%; margin:0; padding:.2rem .4rem; border-radius:4px; background:color-mix(in srgb, currentColor 7%, transparent); color:inherit; font-size:.8rem; line-height:1.4; }
 .uq-effect-card .tick-combat-card-actions { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.4rem; }
 .uq-effect-card .tick-combat-card-actions button { font-size:.85rem; }
+.uq-effect-card .tick-combat-card-actions:has([data-action="editEffectTicks"]) { grid-template-columns:1.8rem minmax(0,1fr) 1.8rem; }
+.uq-effect-card .tick-combat-card-actions:has([data-action="editEffectTicks"]) button { padding:.25rem; }
 .uq-effect-footer { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
 .uq-effect-footer button { flex:none; width:2rem; min-height:2rem; padding:.25rem; }
 .uq-continuous-effects { padding:.65rem; flex-basis:260px; }

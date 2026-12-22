@@ -10,6 +10,7 @@ import "./token-status.js";
 import "./token-light.js";
 import "./object-tokens.js";
 import "./token-footprint.js";
+import "./token-facing.js";
 import "./segments.js";
 import "./effects.js";
 import "./token-radial.js";

@@ -87,4 +87,11 @@ test("damage accepts plain Pedipalpus dice formulas and uses only equipped perso
   assert.equal(armorProtection(actor), 4);
   assert.deepEqual(linkAttack({ uuid: "Actor.123" }, { mode: "AT" }, { name: "Test", uuid: "Scene.a.Token.b" }, "2W6", 8).exchange,
     { type: "attack", mode: "AT", target: "Scene.a.Token.b", attacker: "Actor.123", damage: "2W6" });
+  for (const mode of ["AT", "FK"]) {
+    const check = linkAttack({ uuid: "Actor.123" }, { mode }, null, "2W6", 8);
+    assert.equal(check.exchange.mode, mode);
+    assert.equal(check.exchange.damage, "2W6");
+    assert.equal(check.targetName, undefined);
+  }
+  assert.equal(linkAttack({ uuid: "Actor.123" }, { mode: "PA" }, null, "2W6").exchange, undefined);
 });

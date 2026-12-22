@@ -20,9 +20,9 @@
       <span>{{labels.repeating}}</span>
     </label>
 
-    <label class="tick-combat-field">
+    <label class="tick-combat-field" {{#unless repeating}}hidden{{/unless}}>
       <span>{{labels.repeatInterval}}</span>
-      <input name="ffwd" type="number" step="1" value="{{ffwd}}">
+      <input name="ffwd" type="number" min="1" max="1000000" step="1" required value="{{ffwd}}">
     </label>
   {{/if}}
 </div>

@@ -101,6 +101,7 @@
                 {{#if this.isHidden}}<small>Versteckt</small>{{/if}}
               </div>
               <div class="tick-combat-card-actions">
+                {{#if @root.isGM}}<button type="button" data-action="editEffectTicks" data-token-uuid="{{this.tokenUuid}}" data-effect-id="{{this.effectId}}" data-next-at="{{this.nextAt}}" data-ticks="{{this.ticks}}" title="Aktuelle Ticks bearbeiten" aria-label="Aktuelle Ticks bearbeiten"><i class="fa-solid fa-pen" inert></i></button>{{/if}}
                 {{#if this.canRemove}}<button type="button" data-action="triggerEffect" data-token-uuid="{{this.tokenUuid}}" data-effect-id="{{this.effectId}}" data-next-at="{{this.nextAt}}" {{#unless this.canTrigger}}disabled{{/unless}} title="Wirkung auslösen und weiterschieben"><i class="fa-solid fa-forward-step" inert></i> Auslösen</button>
                 <button type="button" data-action="removeEffect" data-token-uuid="{{this.tokenUuid}}" data-effect-id="{{this.effectId}}" title="Effekt entfernen" aria-label="Effekt entfernen"><i class="fa-solid fa-trash" inert></i></button>{{/if}}
               </div>
