@@ -652,7 +652,12 @@ html[data-ucurifunke-design] .ucurifunke-object-sheet .window-content .ucurifunk
 .uq-countdown-time-adjust label {display:grid;gap:.3rem;}
 
 /* Personal GUI preferences: themed panels, accessible tabs and local preview. */
-.uq-gui-settings .window-content { overflow:auto; }
+.uq-gui-settings { max-height:calc(100dvh - 2rem); }
+.uq-gui-settings .window-content { overflow:auto; min-height:0; }
+@font-face { font-family:"Ucurifunke Range"; src:url("../assets/fonts/IMFeENsc28P.ttf") format("truetype"); font-weight:400; font-style:normal; font-display:swap; }
+.uq-range-settings { margin-top:1rem; }
+.uq-range-preview { display:flex; justify-content:space-evenly; align-items:center; min-height:3rem; font-family:"Ucurifunke Range",Georgia,serif; }
+.uq-gui-settings input[type=color] { justify-self:end; width:4rem; height:2rem; }
 .uq-gui-content { min-width:0; }
 .uq-gui-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.4rem; margin:.8rem 0 1rem; }
 .uq-gui-tabs button { white-space:normal; padding:.55rem .35rem; }

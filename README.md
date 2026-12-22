@@ -36,6 +36,10 @@ Das unterste **Zahnrad** in der linken Systemleiste öffnet **GUI Einstellungen*
 
 Unter **Token** lässt sich der Blickrichtungspfeil auf **50 %, 75 %, 100 % oder 125 %** skalieren. Zur Wahl stehen **Einfarbig: Gelb, Cyan, Rot, Weiß, Schwarz, Blau und Grün** sowie texturierte, eingekerbte Pfeile aus **Marmor, Stein und Holz**. Der Abstand lässt sich gegenüber dem Standard um **−30 bis +30 Szenenpixel** versetzen. Die Änderungen gelten nur für die eigene Darstellung; Tokenwerte sowie Sicht- und Lichtkegel bleiben erhalten. Pfeile und Bogendesign werden live dargestellt. **Speichern** übernimmt die Auswahl, Schließen ohne Speichern verwirft die Vorschau.
 
+**Reichweiten anzeigen** blendet für die aktuell ausgewählten eigenen Charakter-, NSC- und Gefolgs-Token auf quadratischem Raster **K**, **M** und **L** ein. Die Buchstaben kennzeichnen die drei Feldreihen im direkten Sichtbereich nach den Bodenplanregeln: unmittelbar davor, ein Feld Abstand, zwei Felder Abstand. Diagonale Blickrichtungen verwenden den versetzten drei Felder breiten Streifen aus der Regelabbildung. Die Anzeige folgt Auswahl, Position und Blickrichtung; sie prüft weder Waffenreichweiten noch Hindernisse. Bei größeren Token beginnt sie vor der belegten Fläche. Körperteile und Gegenstände erhalten keine Anzeige. Überlappende Anzeigen ausgewählter Token werden zusammengefasst, wobei die kürzere Distanz Vorrang hat.
+
+Die Option ist zunächst aus und gilt ausschließlich für den jeweiligen Benutzer. Schriftfarbe (Standard **Schwarz**), Schriftgröße (**14 Szenenpixel**, einstellbar von 8 bis 72) und Transparenz (**50 %**, einstellbar von 0 bis 100 %) sind anpassbar. Die Buchdruckschrift **IM Fell English SC** wird samt SIL-Open-Font-Lizenz lokal mitgeliefert. Änderungen werden live als Vorschau gezeigt; **Speichern** übernimmt sie, Schließen verwirft sie. Ohne Auswahl sowie auf anderen Rasterarten wird nichts eingeblendet. Es werden keine Token- oder Akteurwerte verändert.
+
 ## Countdowns
 
 

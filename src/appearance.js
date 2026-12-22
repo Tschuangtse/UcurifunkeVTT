@@ -1,4 +1,5 @@
 import { FACING_DESIGNS, FACING_SCALES, facingPreferences, normalizeFacing, previewFacing, guiTabVisible, rollSoundsEnabled } from "./gui-preferences.js";
+import { normalizeRanges, rangePreferences, previewRanges } from "./token-range-data.js";
 export const SYSTEM_DIALOG_CLASSES = ["ucurifunke-dialog"];
 export const SHEET_DESIGNS = {
   standard: "Standard", parchment: "Pergament", steel: "Stahl",
@@ -37,12 +38,12 @@ export function openGuiSettings() {
 // Compatibility for callers of the previous sheet-only preferences dialog.
 export const openAppearanceSettings = openGuiSettings;
 async function editGuiSettings() {
-  const design = currentDesign(), facing = facingPreferences();
+  const design = currentDesign(), facing = facingPreferences(), ranges = rangePreferences();
   try {
     const result = await foundry.applications.api.DialogV2.input({
       classes: [...SYSTEM_DIALOG_CLASSES, "uq-gui-settings"], window: { title: "GUI Einstellungen", resizable: true },
-      position: { width: Math.min(600, (globalThis.innerWidth ?? 1024) - 24) }, modal: false, rejectClose: false,
-      content: `<div class="uq-gui-content"><p class="hint">Diese Einstellungen gelten nur für deinen Benutzer. Bogendesign und Pfeile werden live angezeigt; erst Speichern übernimmt die Auswahl.</p>
+      position: { width: Math.min(600, (globalThis.innerWidth ?? 1024) - 24), height: Math.min(850, (globalThis.innerHeight ?? 900) - 80) }, modal: false, rejectClose: false,
+      content: `<div class="uq-gui-content"><p class="hint">Diese Einstellungen gelten nur für deinen Benutzer. Bogendesign, Pfeile und Reichweiten werden live angezeigt; erst Speichern übernimmt die Auswahl.</p>
         <nav class="uq-gui-tabs" role="tablist" aria-label="GUI Bereiche">
           ${[["sheet","Charakterbogen","address-card"],["sounds","Töne","volume-high"],["token","Token","location-arrow"]].map(([key,label,icon],i)=>`<button type="button" role="tab" id="uq-gui-tab-${key}" data-gui-tab="${key}" aria-controls="uq-gui-panel-${key}" aria-selected="${i===0}" tabindex="${i===0?0:-1}"><i class="fa-solid fa-${icon}" aria-hidden="true"></i> ${label}</button>`).join("")}
         </nav>
@@ -62,6 +63,14 @@ async function editGuiSettings() {
           <label class="uq-gui-distance"><span>Abstand zum Token</span><input type="range" name="facingDistance" min="-30" max="30" step="1" value="${facing.distance}"><output data-facing-distance></output></label>
           <p class="hint">Versatz zum Standardabstand in Szenenpixeln. Negative Werte rücken den Pfeil näher an das Token.</p>
           <div class="uq-facing-preview" aria-label="Vorschau der Blickrichtung"><div class="uq-facing-preview-token"><i class="fa-solid fa-user" aria-hidden="true"></i></div><div class="uq-facing-preview-arrow"></div></div>
+          <fieldset class="uq-range-settings"><legend>Reichweiten</legend>
+            ${checkbox("rangeEnabled", "Reichweiten anzeigen", ranges.enabled)}
+            <p class="hint">K, M und L markieren die drei Feldreihen im direkten Sichtbereich ausgewählter Token auf quadratischem Raster, unabhängig von der Waffe. Die Anzeige ist nur für dich sichtbar.</p>
+            <label class="form-group"><span>Schriftfarbe</span><input type="color" name="rangeColor" value="${ranges.color}"></label>
+            <label class="form-group"><span>Schriftgröße (Szenenpixel)</span><input type="number" name="rangeFontSize" min="8" max="72" step="1" value="${ranges.fontSize}" required></label>
+            <label class="uq-gui-distance"><span>Transparenz</span><input type="range" name="rangeTransparency" min="0" max="100" step="1" value="${ranges.transparency}"><output data-range-transparency></output></label>
+            <div class="uq-range-preview" aria-label="Vorschau der Reichweitenschrift"><span>K</span><span>M</span><span>L</span></div>
+          </fieldset>
         </section></div>`, ok: { label: "Speichern", icon: "fa-solid fa-save" },
       render: (_event, dialog) => {
         const root=dialog.element;
@@ -93,6 +102,16 @@ async function editGuiSettings() {
         };
         for(const name of ["facingDesign","facingScale","facingDistance"])for(const event of ["input","change"])root.querySelector(`[name="${name}"]`).addEventListener(event,refresh);
         refresh();
+        const refreshRanges=()=>{
+          const value=normalizeRanges({enabled:root.querySelector('[name="rangeEnabled"]').checked,color:root.querySelector('[name="rangeColor"]').value,fontSize:root.querySelector('[name="rangeFontSize"]').value,transparency:root.querySelector('[name="rangeTransparency"]').value});
+          previewRanges(value);
+          root.querySelector('[data-range-transparency]').textContent=value.transparency+" %";
+          const sample=root.querySelector('.uq-range-preview');
+          sample.style.color=value.color; sample.style.fontSize=value.fontSize+"px";
+          sample.style.opacity=String(1-value.transparency/100);
+        };
+        for(const name of ["rangeEnabled","rangeColor","rangeFontSize","rangeTransparency"])for(const event of ["input","change"])root.querySelector(`[name="${name}"]`).addEventListener(event,refreshRanges);
+        refreshRanges();
       }
     });
     if (!result) return;
@@ -103,10 +122,11 @@ async function editGuiSettings() {
       "flags.ucurifunke.mundaneTabs":checked(result.mundaneTabs),
       "flags.ucurifunke.guiShowMagic":checked(result.showMagic),
       "flags.ucurifunke.guiShowClerical":checked(result.showClerical),
-      "flags.ucurifunke.facingPreferences":normalizeFacing({design:result.facingDesign,scale:result.facingScale,distance:result.facingDistance})
+      "flags.ucurifunke.facingPreferences":normalizeFacing({design:result.facingDesign,scale:result.facingScale,distance:result.facingDistance}),
+      "flags.ucurifunke.rangePreferences":normalizeRanges({enabled:checked(result.rangeEnabled),color:result.rangeColor,fontSize:result.rangeFontSize,transparency:result.rangeTransparency})
     });
     for (const app of Object.values(foundry.applications.api.ApplicationV2.instances)) {
       if (app.rendered && app.element?.classList.contains("ucurifunke-sheet")) void app.render();
     }
-  } finally { previewFacing(null); applyDesign(currentDesign()); }
+  } finally { previewFacing(null); previewRanges(null); applyDesign(currentDesign()); }
 }
