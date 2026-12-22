@@ -12,7 +12,14 @@ https://github.com/Tschuangtse/UcurifunkeVTT/releases/latest/download/system.jso
 
 Für eine manuelle Installation den Inhalt des Release-ZIPs nach `Data/systems/ucurifunke` im Foundry-Benutzerdatenordner entpacken. Die Datei `system.json` muss direkt in diesem Ordner liegen. Foundry danach neu starten. Für eine Testwelt mit Ucurifunke sind die separaten Kampfmodule und Ucurifunke Checks nicht erforderlich. TickBasedCombat und Quick Combat Actions in dieser Welt deaktiviert lassen, damit die Bedienelemente nicht doppelt geladen werden.
 
+## GUI Einstellungen
+
+Das unterste **Zahnrad** in der linken Systemleiste öffnet **GUI Einstellungen**, erreichbar auch über die Systemeinstellungen. Die Reiter **Charakterbogen**, **Töne** und **Token** bündeln die persönlichen Anzeigeoptionen. Der bisherige Einstellungsbutton im Bogenkopf entfällt. Bogendesign, Unterreiter für mundane Fertigkeiten, Sichtbarkeit der Magie-/Klerikal-Reiter und Würfelklänge werden für den jeweiligen Benutzer gespeichert und gelten für dessen Bögen. Der bisherige Würfelklang dient bis zur ersten eigenen Auswahl als Vorgabe.
+
+Unter **Token** lässt sich der Blickrichtungspfeil auf **50 %, 75 %, 100 % oder 125 %** skalieren. Zur Wahl stehen **Einfarbig: Gelb, Cyan, Rot, Weiß, Schwarz, Blau und Grün** sowie texturierte, eingekerbte Pfeile aus **Marmor, Stein und Holz**. Der Abstand lässt sich gegenüber dem Standard um **−30 bis +30 Szenenpixel** versetzen. Die Änderungen gelten nur für die eigene Darstellung; Tokenwerte sowie Sicht- und Lichtkegel bleiben erhalten. Pfeile und Bogendesign werden live dargestellt. **Speichern** übernimmt die Auswahl, Schließen ohne Speichern verwirft die Vorschau.
+
 ## Countdowns
+
 
 Die Spielleitung öffnet über die **Sanduhr** in der linken Systemleiste oder über **Systemeinstellungen → Countdowns verwalten** die Countdown-Liste. Jeder Eintrag hat einen Titel und entweder eine Anzahl manuell abschließbarer Phasen oder eine Echtzeit-Dauer in Stunden, Minuten und Sekunden. Mehrere Countdowns können gleichzeitig laufen.
 
@@ -66,7 +73,7 @@ Rechts im Token-Menü öffnet ein Rechtsklick auf die Flamme den Lichtdialog. Fa
 
 In einem laufenden Tickkampf kann das Ziel eines öffentlichen Nahkampfangriffs im Chat **Ausweichen** wählen. Die Reaktion kostet auch bei einem Fehlschlag 4 Ticks. Die Berechnung berücksichtigt BE, den aktuellen Tickwert, Kampffokus und Überanstrengung. Wahrnehmung des Angriffs, Umzingelung, Rennen, Körperlage und beengte Umgebung werden im Dialog angegeben. Bei gleicher Qualität trifft der Angriff.
 
-Über den Stern am Würfelknopf lassen sich Proben je Benutzer und Akteur als Favoriten speichern. Sobald ein Favorit gespeichert ist, erscheint vor **Grundwerte** der Reiter **Favoriten** mit Suche. Wahrnehmung bleibt über das Auge im Bogenkopf erreichbar. Wer in Foundry Skriptmakros erstellen und ausführen darf, kann Würfelknöpfe auf die Makroleiste ziehen. Im Kampfreiter lassen sich Waffen in Sets speichern und Rüstungen an- oder ablegen. Charaktere können beim Import oder Aktualisieren zusätzlich ein Porträt erhalten. Das Zahnrad im Bogenkopf öffnet die Einstellungen für Bogendesign und den Klang eigener Würfe.
+Über den Stern am Würfelknopf lassen sich Proben je Benutzer und Akteur als Favoriten speichern. Sobald ein Favorit gespeichert ist, erscheint vor **Grundwerte** der Reiter **Favoriten** mit Suche. Wahrnehmung bleibt über das Auge im Bogenkopf erreichbar. Wer in Foundry Skriptmakros erstellen und ausführen darf, kann Würfelknöpfe auf die Makroleiste ziehen. Im Kampfreiter lassen sich Waffen in Sets speichern und Rüstungen an- oder ablegen. Charaktere können beim Import oder Aktualisieren zusätzlich ein Porträt erhalten. Das Zahnrad ganz unten in der linken Leiste öffnet die benutzergebundenen GUI Einstellungen für Bogendesign, Töne und Tokenpfeile.
 
 Der Import liest Pedipalpus-Speicherdateien direkt. Er übernimmt gespeicherte Spielwerte und berechnet unterstützte Waffenwerte und Ladezeiten aus den enthaltenen Daten. Der Charakterbogen berücksichtigt die aus Pedipalpus übernommenen automatischen Zustandsfolgen für Attribute, GS, RE und Proben. Situative Abzüge, Ausnahmen und besondere Schadensregeln lassen sich im jeweiligen Dialog berücksichtigen. In Pedipalpus erzeugte Chatbefehle enthalten ihre Abzüge bereits.
 

@@ -1,3 +1,21 @@
+import { FACING_DESIGNS, facingPreferences } from "./gui-preferences.js";
+
+const textures = new Map();
+const refreshAll = () => {
+  for (const token of globalThis.canvas?.tokens?.placeables ?? []) refreshFacing(token);
+};
+function materialTexture(path) {
+  if (!path) return null;
+  if (!textures.has(path)) {
+    textures.set(path, null);
+    void foundry.canvas.loadTexture(`systems/ucurifunke/${path}`).then(texture => {
+      textures.set(path, texture);
+      refreshAll();
+    }).catch(error => console.warn("Ucurifunke · Pfeiltextur", error));
+  }
+  return textures.get(path);
+}
+
 // Native rotation continues to control cones and manual rotation. Movement
 // never changes facing; only the token's portrait is held still.
 export function refreshFacing(token) {
@@ -16,14 +34,36 @@ export function refreshFacing(token) {
   const radius = Math.min(Math.abs(dx) > 1e-8 ? width / 2 / Math.abs(dx) : Infinity,
     Math.abs(dy) > 1e-8 ? height / 2 / Math.abs(dy) : Infinity);
   const size = Math.max(6, Math.min(12, Math.min(width, height) * 0.1));
-  arrow.position.set(width / 2 + dx * (radius + size), height / 2 + dy * (radius + size));
+  const options = facingPreferences(), design = FACING_DESIGNS[options.design];
+  const distance = radius + size + options.distance;
+  arrow.position.set(width / 2 + dx * distance, height / 2 + dy * distance);
   arrow.rotation = angle;
-  arrow.clear().lineStyle(2, 0x17131b, 1).beginFill(0xffe6a3, 1)
-    .drawPolygon([0, size, -size * 0.65, -size * 0.6, size * 0.65, -size * 0.6]).endFill();
+  arrow.scale.set(options.scale);
+  const texture = materialTexture(design.texture);
+  const shape = design.texture
+    ? [0, size * 1.2, -size * 0.8, -size * 0.8, 0, -size * 0.35, size * 0.8, -size * 0.8]
+    : [0, size, -size * 0.65, -size * 0.6, size * 0.65, -size * 0.6];
+  const key = [options.design, size, Boolean(texture)].join("|");
+  if (arrow.uqFacingKey !== key) {
+    arrow.clear().lineStyle(2, Number.parseInt((design.outline ?? "#17131b").slice(1), 16), 1);
+    if (texture) {
+      const matrix = new PIXI.Matrix();
+      matrix.scale(size * 1.6 / texture.width, size * 2 / texture.height);
+      matrix.translate(-size * 0.8, -size * 0.8);
+      arrow.beginTextureFill({ texture, matrix });
+    } else arrow.beginFill(Number.parseInt(design.color.slice(1), 16), 1);
+    arrow.drawPolygon(shape).endFill();
+    if (design.texture) {
+      arrow.lineStyle(1, 0xffffff, 0.45).moveTo(-size * 0.5, -size * 0.45).lineTo(0, size * 0.75);
+    }
+    arrow.uqFacingKey = key;
+  }
 }
 
 Hooks.on("drawToken", refreshFacing);
 Hooks.on("refreshToken", refreshFacing);
+Hooks.on("ucurifunkeFacingPreferences", refreshAll);
+Hooks.on("updateUser", user => { if (user.id === game.user.id) refreshAll(); });
 Hooks.on("preMoveToken", (_token, movement) => { movement.autoRotate = false; });
 Hooks.on("updateToken", (token, changes) => {
   if ("rotation" in changes) token.object?.renderFlags.set({ refreshRotation: true });

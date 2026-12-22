@@ -14,4 +14,10 @@ test('blind attacks never expose exchange quality through flags; public cards re
  assert.equal(hidden.flags.ucurifunke.hiddenCheck.subject,'AT');
  const visible=await postDiceMessage('visible',[],{mode:'public',exchange});
  assert.deepEqual(visible.flags.ucurifunke.exchange,exchange);
+ assert.equal(visible.sound,null);
+ globalThis.game.user={getFlag:()=>true};
+ assert.equal((await postDiceMessage('sound',[],{mode:'public'})).sound,'dice.ogg');
+ globalThis.game.settings.get=()=>true;
+ globalThis.game.user.getFlag=()=>false;
+ assert.equal((await postDiceMessage('silent',[],{mode:'public'})).sound,null);
 });

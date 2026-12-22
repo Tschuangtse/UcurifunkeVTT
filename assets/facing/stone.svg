@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".18" numOctaves="4" seed="14"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope=".65" intercept=".18"/><feFuncG type="linear" slope=".65" intercept=".19"/><feFuncB type="linear" slope=".65" intercept=".17"/></feComponentTransfer></filter>
+  </defs>
+  <path fill="#93978d" d="M0 0h128v128H0z"/>
+  <path filter="url(#grain)" d="M0 0h128v128H0z"/>
+  <path d="M5 36 38 29 60 41 83 34 128 42M18 98l37-12 22 9 32-14M38 29l8-29M77 95l-7 33" fill="none" stroke="#414740" opacity=".45" stroke-width="2"/>
+</svg>

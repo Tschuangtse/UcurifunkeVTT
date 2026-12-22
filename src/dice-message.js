@@ -1,3 +1,5 @@
+import { rollSoundsEnabled } from "./gui-preferences.js";
+
 export function postDiceMessage(content, rolls, { actor, speaker, mode, hiddenSubject, exchange } = {}) {
   const ChatMessage = foundry.documents.ChatMessage;
   const message = {
@@ -5,7 +7,7 @@ export function postDiceMessage(content, rolls, { actor, speaker, mode, hiddenSu
     content,
     style: CONST.CHAT_MESSAGE_STYLES.OTHER,
     rolls: rolls.map(roll => roll.toJSON()),
-    sound: globalThis.game?.settings?.get?.("ucurifunke", "rollSounds") === false ? null : CONFIG.sounds.dice
+    sound: rollSoundsEnabled() ? CONFIG.sounds.dice : null
   };
   const data = ChatMessage.applyMode(message, mode);
   if (data.blind && hiddenSubject) {

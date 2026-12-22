@@ -5,7 +5,8 @@ import { effectiveActor, effectToken } from "./effect-values.js";
 import { applyEffectTemplate } from "./effects.js";
 import { energyRows } from "./energy.js";
 import { openEnergyValue, openHealth, openRegeneration } from "./energy-dialogs.js";
-import { SYSTEM_DIALOG_CLASSES, mundaneTabsEnabled, openAppearanceSettings } from "./appearance.js";
+import { SYSTEM_DIALOG_CLASSES, mundaneTabsEnabled } from "./appearance.js";
+import { guiTabVisible } from "./gui-preferences.js";
 import { parseCharacter } from "./import-data.js";
 import { createNpcActor, isNpcFile } from "./npc-import.js";
 import { dodgeCheck, dodgeValue, postRoll, prepareRoll, weaponCheck } from "./checks.js";
@@ -89,7 +90,7 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
       showCondition: CharacterSheet.#showCondition, cycleCondition: CharacterSheet.#cycleCondition,
       openCompanion: CharacterSheet.#openCompanion, importRetinue: CharacterSheet.#importRetinue,
       editWeaponTicks: CharacterSheet.#editWeaponTicks, toggleEquipment: CharacterSheet.#toggleEquipment,
-      weaponSets: CharacterSheet.#weaponSets, sheetPreferences: CharacterSheet.#sheetPreferences,
+      weaponSets: CharacterSheet.#weaponSets,
       energy: CharacterSheet.#energy, editValues: CharacterSheet.#editValues }
   };
 
@@ -130,8 +131,8 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
       };
     });
     const { combatGroups, skillTabs } = partitionSkills(data.skills, companion, data.npcGenerator);
-    const visibleTabs = skillTabs.filter(tab => (tab.id !== "magic" || this.actor.getFlag("ucurifunke", "showMagic") !== false)
-      && (tab.id !== "clerical" || this.actor.getFlag("ucurifunke", "showClerical") !== false));
+    const visibleTabs = skillTabs.filter(tab => (tab.id !== "magic" || guiTabVisible("magic"))
+      && (tab.id !== "clerical" || guiTabVisible("clerical")));
     return { ...context, data, sheetId: this.id, actorName: this.actor.name, actorImage: this.actor.img, energies: energyRows(data,{includeEmpty:true}), canEditValues: canEditValues(this.actor),
       combatGroups, skillTabs: visibleTabs.map(tab => ({ ...tab, categoryTabs: tab.id === "munda" && mundaneTabsEnabled() })),
       hasRetinue: Boolean(retinue.length || pending), focus: combatFocus(this.actor),
@@ -248,7 +249,6 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
     try { await openManualEditor(this.actor); } catch(error) { ui.notifications.error(error.message); }
   }
 
-  static async #sheetPreferences() { await openAppearanceSettings(this.actor); }
 
   static async #energy(_event, target) {
     if (!this.isEditable || !this.actor.isOwner) return;

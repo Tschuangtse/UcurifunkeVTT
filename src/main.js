@@ -1,4 +1,4 @@
-import { applyDesign, currentDesign, registerDesign } from "./appearance.js";
+import { applyDesign, currentDesign, registerDesign, openGuiSettings } from "./appearance.js";
 import { bindGroupControls, registerGroupControls } from "./group-checks.js";
 import "./tick/main.js";
 import "./actions/main.js";
@@ -53,6 +53,18 @@ Hooks.on("renderSceneControls", (_app, html) => {
     window.open("https://avesmaps.de/", "_blank", "noopener,noreferrer");
   }, { capture: true });
 });
+Hooks.on("getSceneControlButtons", controls => {
+  const name = "ucurifunkeGuiSettings", title = "GUI Einstellungen", icon = "fa-solid fa-gear";
+  const order = Math.max(-1, ...Object.values(controls).map(control => control.order)) + 1;
+  controls[name] = { name, title, icon, order, tools: {
+    open: { name: "open", title, icon, order: 0, button: true, onChange: openGuiSettings }
+  } };
+});
+Hooks.on("renderSceneControls", (_app, html) => {
+  html.querySelector('button[data-control="ucurifunkeGuiSettings"]')?.addEventListener("click", event => {
+    event.preventDefault(); event.stopPropagation(); void openGuiSettings();
+  }, { capture: true });
+});
 Hooks.on("renderSceneControls", bindGroupControls);
 Hooks.on("renderChatMessageHTML", renderHiddenCheck);
 Hooks.on("renderChatMessageHTML", renderExchange);
@@ -61,7 +73,7 @@ Hooks.on("deleteChatMessage", refreshExchange);
 
 Hooks.once("init", () => {
   registerDesign();
-  game.settings.register("ucurifunke", "rollSounds", { name: "Würfelklänge", scope: "client", config: true,
+  game.settings.register("ucurifunke", "rollSounds", { name: "Würfelklänge", scope: "client", config: false,
     type: Boolean, default: true });
   registerCheckCommands(foundry.applications.sidebar.tabs.ChatLog.CHAT_COMMANDS);
   CONFIG.Actor.documentClass = UcurifunkeActor;

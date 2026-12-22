@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const hooks = new Map();
 globalThis.Hooks = { on: (name, fn) => hooks.set(name, fn) };
 class Graphics {
+  scale = { set: value => { this.scaling = value; } };
   position = { set: (x, y) => { this.x = x; this.y = y; } };
   clear() { return this; } lineStyle() { return this; } beginFill() { return this; }
   drawPolygon() { return this; } endFill() { return this; }
