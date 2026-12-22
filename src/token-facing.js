@@ -1,4 +1,5 @@
 import { FACING_DESIGNS, facingPreferences } from "./gui-preferences.js";
+import { isBodyPartToken } from "./bodypart-tokens.js";
 
 const textures = new Map();
 const refreshAll = () => {
@@ -22,6 +23,10 @@ export function refreshFacing(token) {
   if (token.destroyed || !token.mesh || token.mesh.destroyed) return;
   token.mesh.angle = 0;
   let arrow = token.children.find(child => child.name === "ucurifunke-facing");
+  if (isBodyPartToken(token.document)) {
+    arrow?.destroy();
+    return;
+  }
   if (!arrow) {
     arrow = token.addChild(new PIXI.Graphics());
     arrow.name = "ucurifunke-facing";

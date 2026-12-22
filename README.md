@@ -33,6 +33,8 @@ Echtzeit-Timer speichern einen festen UTC-Endzeitpunkt und gleichen ihre Uhr mit
 
 Tokenbilder bleiben auch beim Drehen aufrecht. Ein kleiner Pfeil zeigt die Blickrichtung; die normalen Drehbefehle steuern den Pfeil sowie Sicht- und Lichtkegel. Er bewegt sich auf einer Kreisbahn mit konstantem Abstand zur Tokenmitte, auch bei diagonaler Blickrichtung und rechteckigen Token. Bewegung dreht die Blickrichtung nicht automatisch. Die Designs Marmor, Stein, Holz und Schwarz verwenden eine dünne Kontur, damit Textur beziehungsweise Füllfarbe deutlicher sichtbar bleiben.
 
+Körperteile zeigen keinen eigenen Blickrichtungspfeil und erhalten keine eigene Sicht. Das gilt für neu angelegte Körperteile und erneut platzierte Gruppen. Bereits vorhandene Körperteil-Token und ihre Prototypen werden beim Laden durch die zuständige Spielleitung entsprechend korrigiert. Die Anordnung der Körperteile folgt weiterhin der Drehung und Bewegung des Haupttokens.
+
 Ein Rechtsklick auf einen Token öffnet die Schnellzugriffe als Radialmenü mit größeren Icons und drei beschrifteten Bereichen: **Game System** (Höhe, vorne/hinten, Sperren, Einstellungen), **Vorbereitung** (Verbergen, Körperteile verwalten, Kampfteilnahme) und **Spielfluss** (Licht, Ziel, Status und Effekte). Vorhandene Berechtigungen und Einschränkungen der Tokentypen bleiben bestehen. Die Statusauswahl öffnet sich als Untermenü; Links- und Rechtsklick des Moduls Status Icon Counters bleiben erhalten. Rechtsklick auf das Licht öffnet weiterhin die Lichtquellen-Einstellungen. Das Menü passt seine Position an Bildschirmränder an.
 
 ## Manuelle Akteure anlegen

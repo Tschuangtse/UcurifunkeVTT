@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const hooks = new Map();
-globalThis.Hooks = { on: (name, fn) => hooks.set(name, fn) };
+globalThis.Hooks = { on: (name, fn) => hooks.set(name, fn), once() {} };
 class Graphics {
+  destroy() { this.destroyed = true; }
   scale = { set: value => { this.scaling = value; } };
   position = { set: (x, y) => { this.x = x; this.y = y; } };
   clear() { return this; } lineStyle() { return this; } beginFill() { return this; }
@@ -51,4 +52,17 @@ test("the facing marker follows a constant-radius circle for every angle, token 
       }
     }
   } finally { globalThis.game = previous; }
+});
+
+test("body parts never receive a facing arrow and an existing arrow is removed when attached", () => {
+  const token = { mesh: { angle: 90 }, children: [],
+    document: { actor: { type: "bodypart" } },
+    addChild() { throw new Error("Body parts must not create an arrow"); } };
+  refreshFacing(token);
+  assert.equal(token.mesh.angle, 0);
+  const oldArrow = new Graphics(); oldArrow.name = "ucurifunke-facing";
+  token.children.push(oldArrow);
+  token.document = { actor: { type: "npc" }, getFlag: () => ({ mainId: "main" }) };
+  refreshFacing(token);
+  assert.equal(oldArrow.destroyed, true);
 });
