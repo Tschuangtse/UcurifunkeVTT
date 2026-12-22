@@ -100,8 +100,8 @@ export class ActionDock {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.actionId = action.id;
-      button.textContent = `${action.name} (${action.ticks === null ? "variabel" : `${action.ticks} ${action.ticks === 1 ? "Tick" : "Ticks"}`})`;
-      button.title = action.hint ?? button.textContent;
+      button.textContent = `${action.name} (${action.kind === "reaction" ? "R" : "A"}) (${action.ticks === null ? "variabel" : `${action.ticks} ${action.ticks === 1 ? "Tick" : "Ticks"}`})`;
+      button.title = `${action.kind === "reaction" ? "Reaktion" : "Aktion"}${action.hint ? `: ${action.hint}` : ""}`;
       list.append(button);
     }
   }

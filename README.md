@@ -69,6 +69,8 @@ LE, AE und KE sind im Bogen stets sichtbar, auch bei einem Maximum von null. Die
 
 ## Erster Test
 
+Die Handlungsleiste kennzeichnet jede Handlung direkt hinter dem Namen mit **(A)** für eine Aktion im eigenen Zug oder **(R)** für eine Reaktion auf andere Handlungen beziehungsweise Ereignisse. Neben den defensiven Handlungen sind auch **Platz machen** und **Gelegenheitsangriff** als Reaktion gekennzeichnet. Die Tickkosten bleiben daneben sichtbar; die Kennzeichnung verändert keine Ausführungsbedingungen oder Kosten.
+
 1. Eine Welt mit dem Spielsystem Ucurifunke anlegen. Im Charakterverzeichnis **Pedipalpus importieren** wählen und eine gespeicherte Charakterdatei im JSON-Format öffnen. Der Button erzeugt einen neuen Actor. Über **Daten importieren** im Kontextmenü eines vorhandenen Actors kannst du stattdessen dessen Namen, Spielwerte und Inventar durch die Daten aus der Datei ersetzen.
 2. Im Bogen zwischen **Grundwerte**, **Kampf**, **Mundan**, **Magie** und **Klerikal** wechseln. Jeder Reiter hat eine Suche. In den drei Fertigkeitsreitern mit vorhandenen Proben lässt sich zusätzlich nach Bereich filtern. Über das Auge neben dem Charakternamen lässt sich Wahrnehmung würfeln. Der Dialog schlägt Klugheit, Intuition und Intuition vor.
 3. Zwei Tokens auf einer Szene platzieren, in einen Kampf aufnehmen und die Tickleiste öffnen. Das Fragezeichen im Fensterkopf zeigt die Hinweise für deine Rolle. Vor dem Start Initiative würfeln und die aus dem Bogen übernommenen Werte für BE und RE prüfen oder überschreiben. Beim Schließen der Zeitleiste verschwinden ihre Token-Markierungen.
