@@ -31,7 +31,7 @@ Echtzeit-Timer speichern einen festen UTC-Endzeitpunkt und gleichen ihre Uhr mit
 
 ## Token-Radialmenü
 
-Tokenbilder bleiben auch beim Drehen aufrecht. Ein kleiner Pfeil am Rand zeigt die Blickrichtung; die normalen Drehbefehle steuern den Pfeil sowie Sicht- und Lichtkegel. Bewegung dreht die Blickrichtung nicht automatisch.
+Tokenbilder bleiben auch beim Drehen aufrecht. Ein kleiner Pfeil zeigt die Blickrichtung; die normalen Drehbefehle steuern den Pfeil sowie Sicht- und Lichtkegel. Er bewegt sich auf einer Kreisbahn mit konstantem Abstand zur Tokenmitte, auch bei diagonaler Blickrichtung und rechteckigen Token. Bewegung dreht die Blickrichtung nicht automatisch. Die Designs Marmor, Stein, Holz und Schwarz verwenden eine dünne Kontur, damit Textur beziehungsweise Füllfarbe deutlicher sichtbar bleiben.
 
 Ein Rechtsklick auf einen Token öffnet die Schnellzugriffe als Radialmenü mit größeren Icons und drei beschrifteten Bereichen: **Game System** (Höhe, vorne/hinten, Sperren, Einstellungen), **Vorbereitung** (Verbergen, Körperteile verwalten, Kampfteilnahme) und **Spielfluss** (Licht, Ziel, Status und Effekte). Vorhandene Berechtigungen und Einschränkungen der Tokentypen bleiben bestehen. Die Statusauswahl öffnet sich als Untermenü; Links- und Rechtsklick des Moduls Status Icon Counters bleiben erhalten. Rechtsklick auf das Licht öffnet weiterhin die Lichtquellen-Einstellungen. Das Menü passt seine Position an Bildschirmränder an.
 

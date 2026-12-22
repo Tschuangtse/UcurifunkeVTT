@@ -29,10 +29,10 @@ export function refreshFacing(token) {
   }
   const { width, height } = token.document.getSize();
   const angle = Number(token.document.rotation) * Math.PI / 180;
-  // Foundry's zero-degree cone faces down. Stay outside elongated portraits too.
+  // Foundry's zero-degree cone faces down. A circular orbit keeps the distance
+  // to the token center constant, including diagonals and elongated tokens.
   const dx = -Math.sin(angle), dy = Math.cos(angle);
-  const radius = Math.min(Math.abs(dx) > 1e-8 ? width / 2 / Math.abs(dx) : Infinity,
-    Math.abs(dy) > 1e-8 ? height / 2 / Math.abs(dy) : Infinity);
+  const radius = Math.max(width, height) / 2;
   const size = Math.max(6, Math.min(12, Math.min(width, height) * 0.1));
   const options = facingPreferences(), design = FACING_DESIGNS[options.design];
   const distance = radius + size + options.distance;
@@ -45,7 +45,7 @@ export function refreshFacing(token) {
     : [0, size, -size * 0.65, -size * 0.6, size * 0.65, -size * 0.6];
   const key = [options.design, size, Boolean(texture)].join("|");
   if (arrow.uqFacingKey !== key) {
-    arrow.clear().lineStyle(2, Number.parseInt((design.outline ?? "#17131b").slice(1), 16), 1);
+    arrow.clear().lineStyle(design.outlineWidth ?? 2, Number.parseInt((design.outline ?? "#17131b").slice(1), 16), 1);
     if (texture) {
       const matrix = new PIXI.Matrix();
       matrix.scale(size * 1.6 / texture.width, size * 2 / texture.height);
@@ -54,7 +54,7 @@ export function refreshFacing(token) {
     } else arrow.beginFill(Number.parseInt(design.color.slice(1), 16), 1);
     arrow.drawPolygon(shape).endFill();
     if (design.texture) {
-      arrow.lineStyle(1, 0xffffff, 0.45).moveTo(-size * 0.5, -size * 0.45).lineTo(0, size * 0.75);
+      arrow.lineStyle(0.4, 0xffffff, 0.3).moveTo(-size * 0.5, -size * 0.45).lineTo(0, size * 0.75);
     }
     arrow.uqFacingKey = key;
   }

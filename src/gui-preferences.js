@@ -3,12 +3,12 @@ export const FACING_DESIGNS = {
   cyan: { label: "Einfarbig: Cyan", color: "#27e5ee" },
   red: { label: "Einfarbig: Rot", color: "#eb4747" },
   white: { label: "Einfarbig: Weiß", color: "#ffffff" },
-  black: { label: "Einfarbig: Schwarz", color: "#17131b", outline: "#f6eddc" },
+  black: { label: "Einfarbig: Schwarz", color: "#17131b", outline: "#f6eddc", outlineWidth: 0.5 },
   blue: { label: "Einfarbig: Blau", color: "#4389f5" },
   green: { label: "Einfarbig: Grün", color: "#44ce70" },
-  marble: { label: "Marmor", color: "#e5e0d7", outline: "#6e5635", texture: "assets/themes/white-marble.webp" },
-  stone: { label: "Stein", color: "#92958f", texture: "assets/facing/stone.svg" },
-  wood: { label: "Holz", color: "#a97942", outline: "#3b2515", texture: "assets/themes/wood.webp" }
+  marble: { label: "Marmor", color: "#e5e0d7", outline: "#6e5635", outlineWidth: 0.5, texture: "assets/themes/white-marble.webp" },
+  stone: { label: "Stein", color: "#92958f", outlineWidth: 0.5, texture: "assets/facing/stone.svg" },
+  wood: { label: "Holz", color: "#a97942", outline: "#3b2515", outlineWidth: 0.5, texture: "assets/themes/wood.webp" }
 };
 export const FACING_SCALES = [0.5, 0.75, 1, 1.25];
 export function normalizeFacing(source = {}) {

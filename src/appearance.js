@@ -85,6 +85,7 @@ async function editGuiSettings() {
           const sample=root.querySelector(".uq-facing-preview-arrow"),material=FACING_DESIGNS[value.design];
           sample.style.setProperty("--facing-color",material.color);
           sample.style.setProperty("--facing-outline",material.outline??"#17131b");
+          sample.style.setProperty("--facing-outline-width",(material.outlineWidth??2)+"px");
           sample.style.setProperty("--facing-texture",material.texture?`url("${new URL("../"+material.texture,import.meta.url).href}")`:"none");
           sample.style.setProperty("--facing-scale",value.scale);
           sample.style.setProperty("--facing-distance",value.distance+"px");

@@ -31,3 +31,24 @@ test("manual facing leaves the portrait static, follows cones and never writes t
   assert.equal(movement.showRuler, true);
   assert.equal(token.document.rotation, 0);
 });
+
+test("the facing marker follows a constant-radius circle for every angle, token aspect ratio and distance offset", () => {
+  const previous = globalThis.game;
+  try {
+    for (const [width, height] of [[100, 100], [100, 200], [200, 100]]) {
+      for (const offset of [-30, -12, 0, 30]) {
+        globalThis.game = { user: { getFlag: () => ({ distance: offset }) } };
+        const token = { mesh: {}, children: [], document: { rotation: 0, getSize: () => ({ width, height }) },
+          addChild(child) { this.children.push(child); return child; } };
+        const expected = Math.max(width, height) / 2 + 10 + offset;
+        for (let angle = 0; angle < 360; angle += 15) {
+          token.document.rotation = angle;
+          refreshFacing(token);
+          const arrow = token.children[0];
+          assert.ok(Math.abs(Math.hypot(arrow.x - width / 2, arrow.y - height / 2) - expected) < 1e-8);
+          assert.equal(token.mesh.angle, 0);
+        }
+      }
+    }
+  } finally { globalThis.game = previous; }
+});
