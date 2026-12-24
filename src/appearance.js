@@ -1,5 +1,6 @@
 import { FACING_DESIGNS, FACING_SCALES, facingPreferences, normalizeFacing, previewFacing, guiTabVisible, rollSoundsEnabled } from "./gui-preferences.js";
 import { normalizeRanges, rangePreferences, previewRanges } from "./token-range-data.js";
+import { normalizeGridAppearance, gridAppearance, previewGridAppearance } from "./scene-grid-preferences.js";
 export const SYSTEM_DIALOG_CLASSES = ["ucurifunke-dialog"];
 export const SHEET_DESIGNS = {
   standard: "Standard", parchment: "Pergament", steel: "Stahl",
@@ -38,14 +39,14 @@ export function openGuiSettings() {
 // Compatibility for callers of the previous sheet-only preferences dialog.
 export const openAppearanceSettings = openGuiSettings;
 async function editGuiSettings() {
-  const design = currentDesign(), facing = facingPreferences(), ranges = rangePreferences();
+  const design = currentDesign(), facing = facingPreferences(), ranges = rangePreferences(), grid = gridAppearance();
   try {
     const result = await foundry.applications.api.DialogV2.input({
       classes: [...SYSTEM_DIALOG_CLASSES, "uq-gui-settings"], window: { title: "GUI Einstellungen", resizable: true },
-      position: { width: Math.min(600, (globalThis.innerWidth ?? 1024) - 24), height: Math.min(850, (globalThis.innerHeight ?? 900) - 80) }, modal: false, rejectClose: false,
-      content: `<div class="uq-gui-content"><p class="hint">Diese Einstellungen gelten nur für deinen Benutzer. Bogendesign, Pfeile und Reichweiten werden live angezeigt; erst Speichern übernimmt die Auswahl.</p>
+      position: { width: Math.min(680, (globalThis.innerWidth ?? 1024) - 24), height: Math.min(850, (globalThis.innerHeight ?? 900) - 80) }, modal: false, rejectClose: false,
+      content: `<div class="uq-gui-content"><p class="hint">Diese Einstellungen gelten nur für deinen Benutzer. Die Darstellung wird live angezeigt; erst Speichern übernimmt die Auswahl.</p>
         <nav class="uq-gui-tabs" role="tablist" aria-label="GUI Bereiche">
-          ${[["sheet","Charakterbogen","address-card"],["sounds","Töne","volume-high"],["token","Token","location-arrow"]].map(([key,label,icon],i)=>`<button type="button" role="tab" id="uq-gui-tab-${key}" data-gui-tab="${key}" aria-controls="uq-gui-panel-${key}" aria-selected="${i===0}" tabindex="${i===0?0:-1}"><i class="fa-solid fa-${icon}" aria-hidden="true"></i> ${label}</button>`).join("")}
+          ${[["sheet","Charakterbogen","address-card"],["sounds","Töne","volume-high"],["token","Token","location-arrow"],["scene","Szene","border-all"]].map(([key,label,icon],i)=>`<button type="button" role="tab" id="uq-gui-tab-${key}" data-gui-tab="${key}" aria-controls="uq-gui-panel-${key}" aria-selected="${i===0}" tabindex="${i===0?0:-1}"><i class="fa-solid fa-${icon}" aria-hidden="true"></i> ${label}</button>`).join("")}
         </nav>
         <section role="tabpanel" id="uq-gui-panel-sheet" aria-labelledby="uq-gui-tab-sheet" data-gui-panel="sheet">
           <label class="form-group"><span>Bogendesign</span><select name="design">${options(SHEET_DESIGNS,design)}</select></label>
@@ -71,6 +72,14 @@ async function editGuiSettings() {
             <label class="uq-gui-distance"><span>Transparenz</span><input type="range" name="rangeTransparency" min="0" max="100" step="1" value="${ranges.transparency}"><output data-range-transparency></output></label>
             <div class="uq-range-preview" aria-label="Vorschau der Reichweitenschrift"><span>K</span><span>M</span><span>L</span></div>
           </fieldset>
+        </section>
+        <section role="tabpanel" id="uq-gui-panel-scene" aria-labelledby="uq-gui-tab-scene" data-gui-panel="scene" hidden>
+          <h3>Rasterdarstellung</h3>
+          ${checkbox("gridEnabled", "Persönliche Rasterdarstellung aktivieren", grid.enabled)}
+          <p class="hint">Farbe und Transparenz gelten nur für dich auf allen Szenen. Ohne persönliche Darstellung werden die Vorgaben der jeweiligen Szene verwendet. Rastergröße und Spielregeln bleiben unverändert.</p>
+          <label class="form-group"><span>Rasterfarbe</span><input type="color" name="gridColor" value="${grid.color}"></label>
+          <label class="uq-gui-distance"><span>Transparenz</span><input type="range" name="gridTransparency" min="0" max="100" step="1" value="${grid.transparency}"><output data-grid-transparency></output></label>
+          <p class="hint">0 %: vollständig sichtbar · 100 %: unsichtbar</p>
         </section></div>`, ok: { label: "Speichern", icon: "fa-solid fa-save" },
       render: (_event, dialog) => {
         const root=dialog.element;
@@ -112,6 +121,14 @@ async function editGuiSettings() {
         };
         for(const name of ["rangeEnabled","rangeColor","rangeFontSize","rangeTransparency"])for(const event of ["input","change"])root.querySelector(`[name="${name}"]`).addEventListener(event,refreshRanges);
         refreshRanges();
+        const refreshGrid=()=>{
+          const enabled=root.querySelector('[name="gridEnabled"]').checked;
+          const value=normalizeGridAppearance({enabled,color:root.querySelector('[name="gridColor"]').value,transparency:root.querySelector('[name="gridTransparency"]').value});
+          previewGridAppearance(value);
+          root.querySelector('[data-grid-transparency]').textContent=value.transparency+" %";
+        };
+        for(const name of ["gridEnabled","gridColor","gridTransparency"])for(const event of ["input","change"])root.querySelector(`[name="${name}"]`).addEventListener(event,refreshGrid);
+        refreshGrid();
       }
     });
     if (!result) return;
@@ -123,10 +140,11 @@ async function editGuiSettings() {
       "flags.ucurifunke.guiShowMagic":checked(result.showMagic),
       "flags.ucurifunke.guiShowClerical":checked(result.showClerical),
       "flags.ucurifunke.facingPreferences":normalizeFacing({design:result.facingDesign,scale:result.facingScale,distance:result.facingDistance}),
-      "flags.ucurifunke.rangePreferences":normalizeRanges({enabled:checked(result.rangeEnabled),color:result.rangeColor,fontSize:result.rangeFontSize,transparency:result.rangeTransparency})
+      "flags.ucurifunke.rangePreferences":normalizeRanges({enabled:checked(result.rangeEnabled),color:result.rangeColor,fontSize:result.rangeFontSize,transparency:result.rangeTransparency}),
+      "flags.ucurifunke.gridAppearance":normalizeGridAppearance({enabled:checked(result.gridEnabled),color:result.gridColor??grid.color,transparency:result.gridTransparency??grid.transparency})
     });
     for (const app of Object.values(foundry.applications.api.ApplicationV2.instances)) {
       if (app.rendered && app.element?.classList.contains("ucurifunke-sheet")) void app.render();
     }
-  } finally { previewFacing(null); previewRanges(null); applyDesign(currentDesign()); }
+  } finally { previewFacing(null); previewRanges(null); previewGridAppearance(null); applyDesign(currentDesign()); }
 }

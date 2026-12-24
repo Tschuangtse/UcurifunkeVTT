@@ -40,6 +40,8 @@ Unter **Token** lässt sich der Blickrichtungspfeil auf **50 %, 75 %, 100 % oder
 
 Die Option ist zunächst aus und gilt ausschließlich für den jeweiligen Benutzer. Schriftfarbe (Standard **Schwarz**), Schriftgröße (**14 Szenenpixel**, einstellbar von 8 bis 72) und Transparenz (**50 %**, einstellbar von 0 bis 100 %) sind anpassbar. Die Buchdruckschrift **IM Fell English SC** wird samt SIL-Open-Font-Lizenz lokal mitgeliefert. Änderungen werden live als Vorschau gezeigt; **Speichern** übernimmt sie, Schließen verwirft sie. Ohne Auswahl sowie auf anderen Rasterarten wird nichts eingeblendet. Es werden keine Token- oder Akteurwerte verändert.
 
+Im Reiter **Szene** kann jeder Benutzer über **Persönliche Rasterdarstellung aktivieren** eine eigene Rasterfarbe und Transparenz einstellen. Die Checkbox ist standardmäßig aus; dann gelten die Vorgaben der jeweiligen Szene. Die persönlichen Vorgaben sind zunächst Schwarz und 50 % Transparenz. Der Regler reicht von **0 %** (vollständig sichtbar) bis **100 %** (unsichtbar). Die Einstellung folgt dem Benutzer über Szenenwechsel hinweg, mit Live-Vorschau und Rücknahme beim Schließen ohne Speichern. Beim Deaktivieren gelten wieder die aktuellen Szenenvorgaben. Nur die lokale Rasterdarstellung wird verändert; andere Benutzer, Rastergröße, Rasterart, Messungen, Hervorhebungen und gespeicherte Szenendaten bleiben unberührt.
+
 ## Countdowns
 
 

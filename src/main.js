@@ -12,6 +12,7 @@ import "./object-tokens.js";
 import "./token-footprint.js";
 import "./token-facing.js";
 import "./token-ranges.js";
+import "./scene-grid.js";
 import "./segments.js";
 import "./effects.js";
 import "./token-radial.js";
