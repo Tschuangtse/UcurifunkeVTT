@@ -7,11 +7,16 @@ import { escapeHtml as esc } from "./check-card.js";
 import { normalizeTicks } from "./tick/data.js";
 import { getTimelineApp } from "./tick/state.js";
 import { combatForToken, encounterSceneId, tokensForCombat } from "./combat-scene.js";
+import { isTemporaryEnergy, syncTemporaryEnergies } from "./temporary-energies.js";
 
 let maintenance = Promise.resolve();
 function sceneCombat(token) { return combatForToken(token); }
 const scheduled = new Set();
 const bool = value => [true, "true", "on", 1, "1"].includes(value);
+async function writeTokenEffects(token, effects) {
+  await token.setFlag("ucurifunke", "effects", effects);
+  await syncTemporaryEnergies(token.actor);
+}
 
 registerAutomation("effectApply", async request => {
   const { document: token, payload, user } = request;
@@ -29,14 +34,14 @@ registerAutomation("effectApply", async request => {
   const effect = request.plan ?? await request.savePlan({ ...definition, id: foundry.utils.randomID(), sourceUuid: template.uuid, name: template.name,img:template.img??"icons/svg/aura.svg",
     combatId: combat?.id ?? null, startedAt: now, expiresAt: definition.permanent ? null : now + definition.duration,
     nextAt: now + definition.interval });
-  if (tokenEffects(token).some(entry => entry.id === effect.id)) return effect.id;
+  if (tokenEffects(token).some(entry => entry.id === effect.id)) { await syncTemporaryEnergies(token.actor); return effect.id; }
   const existing = tokenEffects(token).filter(entry => definition.stackable || entry.sourceUuid !== template.uuid);
-  await token.setFlag("ucurifunke", "effects", [...existing, effect]);
+  await writeTokenEffects(token, [...existing, effect]);
   return effect.id;
 });
 
 registerAutomation("effectRemove", async ({ document: token, payload }) => {
-  await token.setFlag("ucurifunke", "effects", tokenEffects(token).filter(effect => effect.id !== payload.id));
+  await writeTokenEffects(token, tokenEffects(token).filter(effect => effect.id !== payload.id));
 });
 
 registerAutomation("effectPosition", async ({ document: token, payload, user }) => {
@@ -51,6 +56,7 @@ registerAutomation("effectPosition", async ({ document: token, payload, user }) 
 });
 
 function readTarget(actor, target) {
+  if (isTemporaryEnergy(target)) return resourceValue(actor, target.slice(10))?.max ?? (actor.type !== "bodypart" ? 0 : undefined);
   if (["LE", "AE", "KE"].includes(target)) return resourceValue(actor, target)?.value;
   if (target.startsWith("max.")) return resourceValue(actor, target.slice(4))?.max;
   if (target === "impairment") return actor.system.impairment;
@@ -195,7 +201,7 @@ export function scheduleEffectMaintenance(combat) {
         if (!effect.combatId && combat.active) return [{ ...effect, combatId: combat.id, startedAt: now, expiresAt: effect.permanent ? null : now + effect.duration, nextAt: now + (effect.remainingDelay ?? effect.interval) }];
         return effect.combatId === combat.id && expiredEffect(effect, now) ? [] : [effect];
       });
-      if (JSON.stringify(next) !== JSON.stringify(effects)) await token.setFlag("ucurifunke", "effects", next);
+      if (JSON.stringify(next) !== JSON.stringify(effects)) await writeTokenEffects(token, next);
     }
   })).finally(() => {
     scheduled.delete(combat.id);
@@ -222,7 +228,10 @@ Hooks.on("dropCanvasData", (_canvas, data) => {
     await applyEffectTemplate(target.document, item);
   })().catch(error => ui.notifications.error(error.message));
 });
-Hooks.on("updateToken", (_token, changes) => { if (changes.flags?.ucurifunke?.effects || changes.delta) refreshEffectViews(); });
+Hooks.on("updateToken", (_token, changes) => {
+  if (changes.flags?.ucurifunke?.effects || changes.delta) refreshEffectViews();
+  if (changes.flags?.ucurifunke?.effects || Object.hasOwn(changes.flags?.ucurifunke ?? {}, "-=effects")) reconcileTemporaryEnergies(_token.actor);
+});
 Hooks.on("updateCombat", combat => { scheduleEffectMaintenance(combat); refreshEffectViews(); });
 Hooks.on("createCombat", scheduleEffectMaintenance);
 Hooks.on("createCombatant", combatant => scheduleEffectMaintenance(combatant.parent));
@@ -237,8 +246,23 @@ Hooks.on("deleteCombat", combat => {
         return !effect.permanent && !remaining ? [] : [{ ...effect, combatId: null, duration: remaining, expiresAt: null,
           remainingDelay: Math.max(0, effect.nextAt - effectClock(combat)) }];
       });
-      if (JSON.stringify(next) !== JSON.stringify(effects)) await token.setFlag("ucurifunke", "effects", next);
+      if (JSON.stringify(next) !== JSON.stringify(effects)) await writeTokenEffects(token, next);
     }
   }));
 });
 Hooks.once("ready", () => { for (const combat of game.combats) scheduleEffectMaintenance(combat); });
+function reconcileTemporaryEnergies(actor) {
+  if (!automationAuthority()) return;
+  void serializeAutomation(() => syncTemporaryEnergies(actor)).catch(error => console.error("Ucurifunke · Temporäre Energien", error));
+}
+Hooks.on("createToken", token => reconcileTemporaryEnergies(token.actor));
+Hooks.on("deleteToken", token => { if (!token.actor?.isToken) reconcileTemporaryEnergies(token.actor ?? game.actors.get(token.actorId)); });
+Hooks.on("deleteScene", () => {
+  for (const actor of game.actors) if (actor.getFlag("ucurifunke", "temporaryEnergies")?.length) reconcileTemporaryEnergies(actor);
+});
+Hooks.once("ready", () => {
+  if (!automationAuthority()) return;
+  const actors = new Map([...game.actors].map(actor => [actor.uuid, actor]));
+  for (const scene of game.scenes) for (const token of scene.tokens) if (token.actor) actors.set(token.actor.uuid, token.actor);
+  for (const actor of actors.values()) reconcileTemporaryEnergies(actor);
+});

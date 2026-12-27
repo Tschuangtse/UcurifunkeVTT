@@ -18,8 +18,8 @@ function rowMarkup(change, kind) {
   if(!EFFECT_TARGETS.some(target=>target.key===change.target&&permits(target,kind)))change={...change,target:kind==="continuous"?"actionTicks":"LE",filterType:"all",filterValue:""};
   return `<div class="uq-effect-change" data-effect-row><div class="uq-effect-values">
     <select data-target aria-label="Zielwert" required>${options(EFFECT_TARGETS.filter(target=>permits(target,kind)).map(target=>[target.key,target.label]),change.target)}</select>
-    <select data-mode aria-label="Berechnung">${options([["add","Absolut (+/−)"],["percent","Prozent (+/−)"]],change.mode)}</select>
-    <input data-value aria-label="Wert" type="number" min="${["checkPenalty","checkBonus"].includes(change.target)?0:-100000}" max="100000" step="any" value="${change.value}" required>
+    <select data-mode aria-label="Berechnung">${options(change.target.startsWith("temporary.")?[["add","Absolut (+/−)"]]:[["add","Absolut (+/−)"],["percent","Prozent (+/−)"]],change.mode)}</select>
+    <input data-value aria-label="Wert" type="number" min="${["checkPenalty","checkBonus"].includes(change.target)?0:-100000}" max="100000" step="${change.target.startsWith("temporary.")?1:"any"}" value="${change.value}" required>
     <button type="button" data-remove-change aria-label="Wirkung entfernen"><i class="fa-solid fa-trash" inert></i></button></div>${filterMarkup(change)}</div>`;
 }
 function readRow(row) {return {target:row.querySelector("[data-target]").value,mode:row.querySelector("[data-mode]").value,value:Number(row.querySelector("[data-value]").value),filterType:row.querySelector("[data-filter-type]").value,filterValue:row.querySelector("[data-filter-value]").value};}
@@ -39,6 +39,7 @@ export class EffectSheet extends api.HandlebarsApplicationMixin(sheets.ItemSheet
     rows.onchange=event=>{
       if(!event.target.matches("[data-target],[data-filter-type]"))return;
       const row=event.target.closest("[data-effect-row]"),change=readRow(row);
+      if(event.target.matches("[data-target]")){row.outerHTML=rowMarkup(change,kind.value);return;}
       row.querySelector(".uq-effect-filter").outerHTML=filterMarkup(change);
       row.querySelector("[data-value]").min=["checkPenalty","checkBonus"].includes(change.target)?"0":"-100000";
     };

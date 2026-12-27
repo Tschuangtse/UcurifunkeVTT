@@ -4,6 +4,7 @@ export const DERIVED_KEYS = ["OFF", "DEF", "FKB", "AW", "WS", "TK", "GS", "BL", 
 export const EFFECT_TARGETS = [
   ...["LE", "AE", "KE"].map(key => ({ key, label: key + " aktuell", periodic: true })),
   ...["LE", "AE", "KE"].map(key => ({ key: "max." + key, label: key + " Maximum", periodic: true })),
+  ...["LE", "AE", "KE"].map(key => ({ key: "temporary." + key, label: key + " temporär (aktuell + Maximum)", continuous: true })),
   ...[...PRIMARY_KEYS, "gMR", "kMR", "RE"].map(key => ({ key: "attribute." + key, label: "Attribut " + key })),
   ...DERIVED_KEYS.map(key => ({ key: "derived." + key, label: "Abgeleiteter Wert " + key })),
   { key: "impairment", label: "Beeinträchtigung" }, { key: "actionTicks", label: "Tickkosten", continuous: true },
@@ -22,6 +23,7 @@ export function validateEffect(source) {
     const target = EFFECT_TARGETS.find(row => row.key === change.target);
     if (!target || kind === "continuous" && target.periodic || kind === "periodic" && target.continuous) throw new Error("Dieser Zielwert passt nicht zur Wirkungsart.");
     const value = Number(change.value);
+    if (target.key.startsWith("temporary.") && (change.mode !== "add" || !Number.isSafeInteger(value))) throw new Error("Temporäre Energien benötigen eine ganze positive oder negative Punktzahl (Absolut).");
     if (!["add", "percent"].includes(change.mode) || !Number.isFinite(value) || Math.abs(value) > 100000) throw new Error("Bitte eine gültige Wirkung angeben.");
     if (["checkPenalty","checkBonus"].includes(target.key) && value < 0) throw new Error("Erschwernis und Erleichterung bitte als positiven Betrag angeben.");
     return { target: target.key, mode: change.mode, value, ...validateFilter(change) };
