@@ -3,7 +3,7 @@ import { resourceChange } from "./resource-updates.js";
 import { partHealthPlan, segmentPosition } from "./segment-rules.js";
 import { SYSTEM_DIALOG_CLASSES } from "./appearance.js";
 import { escapeHtml as esc } from "./check-card.js";
-import { revealSegmentGroup } from "./segment-visibility.js";
+import { syncSegmentVisibility } from "./segment-visibility.js";
 
 const scope = "ucurifunke";
 let work = Promise.resolve();
@@ -155,7 +155,7 @@ Hooks.on("preCreateToken", (token, _data, options) => {
 });
 Hooks.on("createToken", (token, options) => { if (!options.uqSegmentSpawn) void enqueue(() => ensureGroup(token)); });
 Hooks.on("updateToken", (token, changes, options) => {
-  if (automationAuthority() && changes.hidden === false && !options.uqSegmentVisibility) void enqueue(() => revealSegmentGroup(token));
+  if (automationAuthority() && typeof changes.hidden === "boolean" && !options.uqSegmentVisibility) void enqueue(() => syncSegmentVisibility(token, changes.hidden));
   if (!options.uqSegmentMove && ["x", "y", "rotation", "elevation", "width", "height"].some(key => key in changes)) {
     const movedTogether = new Set([...Object.keys(options._movement??{}),...(options.updates ?? []).filter(row => ["x", "y", "rotation", "elevation"].some(key => key in row)).map(row => row._id)]);
     void enqueue(() => moveGroup(token, movedTogether));

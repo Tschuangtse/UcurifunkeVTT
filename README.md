@@ -127,7 +127,7 @@ Die Rücknahmebeträge werden zusammen mit den Ressourcen in Akteur-Flags gespei
 
 Die Standardbibliothek enthält **Temporäre LE**, **Temporäre AE** und **Temporäre KE**, jeweils mit **+10 Punkten für 60 Ticks** als editierbarer Vorgabe. Beim nächsten Laden durch die Spielleitung werden neue Standardvorlagen in das gemeinsame Weltkompendium übernommen; vorhandene eigene oder angepasste Vorlagen bleiben erhalten.
 
-Wird über **Token verbergen** ein Haupttoken oder eines seiner angehängten Körperteile eingeblendet, wird die gesamte zugehörige Tokengruppe einschließlich Haupttoken eingeblendet. Andere Gruppen sowie gelöste oder veraltete Verknüpfungen werden nicht verändert.
+Wird über **Token verbergen** ein Haupttoken oder eines seiner angehängten Körperteile ein- oder ausgeblendet, übernimmt die gesamte zugehörige Tokengruppe einschließlich Haupttoken denselben Sichtbarkeitsstatus. Andere Gruppen sowie gelöste oder veraltete Verknüpfungen werden nicht verändert.
 
 Für **Erschwernis**, **Erleichterung** oder **Tickkosten** die Wirkungsart **Durchgängig** wählen. Probenmodifikatoren lassen sich auf alle Proben, Probenkategorien, Fertigkeitsbereiche, einzelne Fähigkeiten oder verwendete Attribute begrenzen. Die Kategorie „Körperlich“ umfasst Körperfertigkeiten, Kampfproben und körperliche Attribute einschließlich kMR und RE. Tickkosten können für alle Handlungen, eine der vier Handlungskategorien oder eine bestimmte Handlung gelten. Damit sind beispielsweise „körperliche Proben um 2 erschwert“ und „Bewegungshandlungen um 1 Tick beschleunigt“ möglich. Die geltenden Probenmodifikatoren erscheinen im Dialog und in der Chatkarte.
 

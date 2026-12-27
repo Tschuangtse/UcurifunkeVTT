@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { segmentRevealUpdates, revealSegmentGroup } from "../src/segment-visibility.js";
+import { segmentVisibilityUpdates, syncSegmentVisibility } from "../src/segment-visibility.js";
 
 function fixture() {
   const scene = { tokens: new Map() };
@@ -17,31 +17,31 @@ function fixture() {
 test("revealing any part reveals the main token and all attached parts, leaving other creatures untouched", () => {
   const { wing, main, tail, other } = fixture();
   wing.hidden = false;
-  assert.deepEqual(segmentRevealUpdates(wing), [{ _id: "main", hidden: false }, { _id: "tail", hidden: false }]);
+  assert.deepEqual(segmentVisibilityUpdates(wing, false), [{ _id: "main", hidden: false }, { _id: "tail", hidden: false }]);
   main.hidden = false;
-  assert.deepEqual(segmentRevealUpdates(main), [{ _id: "tail", hidden: false }]);
+  assert.deepEqual(segmentVisibilityUpdates(main, false), [{ _id: "tail", hidden: false }]);
   tail.hidden = false;
-  assert.deepEqual(segmentRevealUpdates(tail), []);
+  assert.deepEqual(segmentVisibilityUpdates(tail, false), []);
   assert.equal(other.hidden, true);
 });
 test("stale links, detached tokens and deleted main tokens never reveal unrelated tokens", () => {
   const { scene, wing, make } = fixture();
   const stale = make("stale", { segment: { mainId: "main", groupId: "old-group" } });
-  assert.deepEqual(segmentRevealUpdates(stale), []);
-  assert.deepEqual(segmentRevealUpdates(make("ordinary")), []);
+  assert.deepEqual(segmentVisibilityUpdates(stale, false), []);
+  assert.deepEqual(segmentVisibilityUpdates(make("ordinary"), false), []);
   scene.tokens.delete("main");
-  assert.deepEqual(segmentRevealUpdates(wing), []);
+  assert.deepEqual(segmentVisibilityUpdates(wing, false), []);
 });
 test("group reveal uses one batch with a recursion guard and does not rewrite visible members", async () => {
   const { scene, wing } = fixture();
   wing.hidden = false;
   const calls = [];
   scene.updateEmbeddedDocuments = async (...args) => calls.push(args);
-  await revealSegmentGroup(wing);
+  await syncSegmentVisibility(wing, false);
   assert.deepEqual(calls, [["Token", [{ _id: "main", hidden: false }, { _id: "tail", hidden: false }], { uqSegmentVisibility: true }]]);
 });
 
-test("the actual visibility hook reveals the group once; hiding an individual token does not reveal it", async () => {
+test("the actual visibility hook synchronizes both directions from main and part without recursion", async () => {
   const hooks = new Map(), previousGame = globalThis.game, previousHooks = globalThis.Hooks;
   globalThis.Hooks = { on: (key, fn) => { const entries = hooks.get(key) ?? []; entries.push(fn); hooks.set(key, entries); }, once() {} };
   const gm = { id: "gm", isGM: true };
@@ -64,6 +64,14 @@ test("the actual visibility hook reveals the group once; hiding an individual to
     tail.hidden = true;
     for (const handler of handlers) handler(tail, { hidden: true }, {});
     await new Promise(resolve => setImmediate(resolve));
-    assert.equal(tail.hidden, true); assert.equal(calls.length, 1);
+    assert.equal(tail.hidden, true); assert.equal(main.hidden, true); assert.equal(wing.hidden, true); assert.equal(calls.length, 2);
+    main.hidden = false;
+    for (const handler of handlers) handler(main, { hidden: false }, {});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(wing.hidden, false); assert.equal(tail.hidden, false); assert.equal(calls.length, 3);
+    main.hidden = true;
+    for (const handler of handlers) handler(main, { hidden: true }, {});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(wing.hidden, true); assert.equal(tail.hidden, true); assert.equal(calls.length, 4);
   } finally { globalThis.game = previousGame; globalThis.Hooks = previousHooks; }
 });
