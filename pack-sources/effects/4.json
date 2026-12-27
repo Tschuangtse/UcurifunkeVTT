@@ -1,0 +1,18 @@
+{
+  "_id": "TempLE0000000001",
+  "name": "Temporäre LE",
+  "type": "effect",
+  "img": "icons/svg/regen.svg",
+  "system": {
+    "description": "Erhöht aktuelle und maximale LE vorübergehend um 10 Punkte. Entfernen oder Ablauf nimmt die Änderung zurück; zwischenzeitlicher Schaden und Heilung bleiben berücksichtigt. Punktzahl im Effekteditor anpassbar, auch negativ.",
+    "kind": "continuous",
+    "interval": 1,
+    "duration": 60,
+    "recurring": false,
+    "permanent": false,
+    "stackable": false,
+    "changes": [{ "target": "temporary.LE", "mode": "add", "value": 10, "filterType": "all", "filterValue": "" }]
+  },
+  "ownership": { "default": 2 },
+  "_key": "!items!TempLE0000000001"
+}

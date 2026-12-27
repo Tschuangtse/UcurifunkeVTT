@@ -1,0 +1,18 @@
+{
+  "_id": "TempKE0000000001",
+  "name": "Temporäre KE",
+  "type": "effect",
+  "img": "icons/svg/angel.svg",
+  "system": {
+    "description": "Erhöht aktuelle und maximale KE vorübergehend um 10 Punkte. Entfernen oder Ablauf nimmt die Änderung zurück; zwischenzeitlicher Verbrauch und Regeneration bleiben berücksichtigt. Punktzahl im Effekteditor anpassbar, auch negativ.",
+    "kind": "continuous",
+    "interval": 1,
+    "duration": 60,
+    "recurring": false,
+    "permanent": false,
+    "stackable": false,
+    "changes": [{ "target": "temporary.KE", "mode": "add", "value": 10, "filterType": "all", "filterValue": "" }]
+  },
+  "ownership": { "default": 2 },
+  "_key": "!items!TempKE0000000001"
+}

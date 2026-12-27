@@ -1,0 +1,18 @@
+{
+  "_id": "TempAE0000000001",
+  "name": "Temporäre AE",
+  "type": "effect",
+  "img": "icons/svg/mage-shield.svg",
+  "system": {
+    "description": "Erhöht aktuelle und maximale AE vorübergehend um 10 Punkte. Entfernen oder Ablauf nimmt die Änderung zurück; zwischenzeitlicher Verbrauch und Regeneration bleiben berücksichtigt. Punktzahl im Effekteditor anpassbar, auch negativ.",
+    "kind": "continuous",
+    "interval": 1,
+    "duration": 60,
+    "recurring": false,
+    "permanent": false,
+    "stackable": false,
+    "changes": [{ "target": "temporary.AE", "mode": "add", "value": 10, "filterType": "all", "filterValue": "" }]
+  },
+  "ownership": { "default": 2 },
+  "_key": "!items!TempAE0000000001"
+}
