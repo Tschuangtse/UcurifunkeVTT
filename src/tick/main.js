@@ -195,6 +195,11 @@ Hooks.once("ready", async () => {
     for (const combat of game.combats) await normalizeTicks(combat);
   } finally {
     setTimelineApp(new TimelineApp());
+    // Foundry selects the viewed encounter while rendering its combat tracker.
+    // On login (especially for players), game.combat can still be null here.
+    // Wait for that local UI selection before deciding whether to open the
+    // timeline; the action dock intentionally depends on its visibility.
+    await ui.combat?.render({ force: true });
     await refreshTimeline({ open: true });
   }
   console.info(`${MODULE_ID} | ${MODULE_TITLE} ready`);
