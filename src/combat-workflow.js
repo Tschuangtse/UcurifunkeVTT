@@ -7,6 +7,8 @@ import { getCombatantInfo, queueActionTicks } from "./tick/data.js";
 import { applyConditionEffects } from "./conditions.js";
 import { postDiceMessage } from "./dice-message.js";
 import { techniqueCheck, techniqueSettings } from "./technique-check.js";
+import { viewedCombat, encounterSceneId } from "./combat-scene.js";
+import { combatPosture } from "./combat-posture.js";
 
 const pending = new Set();
 
@@ -16,6 +18,7 @@ export const dodgeFields = `<div>
   <label>Körperlage <select name="posture"><option value="0">Stehend</option><option value="2">Kniend</option><option value="4">Liegend</option></select></label>
   <label>Beengte Umgebung <select name="cramped"><option value="0">Kein Abzug</option><option value="2">−2</option><option value="4">−4</option></select></label>
 </div>`;
+export const dodgeFieldsFor = actor => dodgeFields.replace(`value="${combatPosture(actor)}">`, `value="${combatPosture(actor)}" selected>`);
 
 export function dodgeOptions(fields, ticks) {
   if (![true, "on", "true", 1].includes(fields?.aware)) return null;
@@ -81,7 +84,10 @@ function allowed(state, action) {
 }
 
 function reactionCombatant(token) {
-  return game.combats.find(c => c.started && c.active && c.scene?.id === token.parent.id)
+  const selected = viewedCombat();
+  const combat = selected?.started && encounterSceneId(selected) === token.parent.id ? selected
+    : game.combats.find(c => c.started && c.active && encounterSceneId(c) === token.parent.id);
+  return combat
     ?.combatants.find(c => c.tokenId === token.id && !c.isDefeated);
 }
 
@@ -104,7 +110,7 @@ async function respond(message, action) {
     if (!combatant) throw new Error("Für Ausweichen muss das Ziel am laufenden Tickkampf teilnehmen.");
     if (!game.users.activeGM && !game.user.isGM) throw new Error("Für Tickbuchungen muss eine Spielleitung verbunden sein.");
     const check = dodgeCheck(defender);
-    const options = await prepareRoll(check, dodgeFields, { allowBlind: false, actor: defender });
+    const options = await prepareRoll(check, dodgeFieldsFor(defender), { allowBlind: false, actor: defender });
     if (!options) return;
     ensure(message, action);
     const situation = dodgeOptions(options.fields, getCombatantInfo(combatant).ticks);
@@ -181,7 +187,7 @@ async function respond(message, action) {
   const ticks = check.ticks ?? 4;
   if (book && (ticks < 0 || ticks > 32)) throw new Error("Ungültige Tickkosten für diese Parade.");
   if (book) assertSameSelection(selection, getSelection(game, canvas));
-  const response = await postRoll(defender, { ...adjusted, targetName: token.name,
+  const response = await postRoll(defender, { ...adjusted, targetName: token.name, opposedQuality: attack.quality,
     exchange: { type: "defense", attack: message.id } },
     { ...options, mode: "public" });
   if (book && response) {

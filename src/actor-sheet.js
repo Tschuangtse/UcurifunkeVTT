@@ -18,7 +18,7 @@ import { effectiveTicks, tickOverridePatch, weaponTickFields } from "./weapon-ti
 import { bindFocus, combatFocus } from "./combat-focus.js";
 import { applyCharacterPortrait, chooseCharacterFile, pedipalpusImportTarget, updatePedipalpusActor } from "./import-preview.js";
 import { applyConditionEffects, conditionEffects, conditionRows, conditionSummary, setConditionField, SUPPRESSIONS } from "./conditions.js";
-import { armorProtection, dodgeFields, dodgeOptions, linkAttack, selectedAttackTarget } from "./combat-workflow.js";
+import { armorProtection, dodgeFieldsFor, dodgeOptions, linkAttack, selectedAttackTarget } from "./combat-workflow.js";
 import { planRetinue, retinueSource, syncRetinue } from "./retinue.js";
 import { addActionTicks, assertSameSelection, getSelection } from "./actions/combat.js";
 import { getCombatantInfo } from "./tick/data.js";
@@ -472,7 +472,7 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
       const remembered = abilityFlag && actor.getFlag("ucurifunke", "companionAbilityAttributes")?.[abilityFlag];
       const primary = perceptionAttributes(data.attributes);
       const abilityDefaults = remembered?.map(key => primary.find(row => row.key === key)) ?? check.attributes;
-      const fields = kind === "dodge" ? dodgeFields : skill ? techniqueFields(settings, canBookTicks)
+      const fields = kind === "dodge" ? dodgeFieldsFor(actor) : skill ? techniqueFields(settings, canBookTicks)
         : kind === "perception" && !companionPerception ? perceptionFields(primary, check.attributes)
         : companionAbility ? perceptionFields(primary, [0, 1, 2].map(i => abilityDefaults[i]))
         : weaponAttack && canBookTicks && check.ticks > 0 && check.ticks <= 32

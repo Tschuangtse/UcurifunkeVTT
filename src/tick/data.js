@@ -1,4 +1,5 @@
 import { effectEntries } from "../effect-timeline.js";
+import { viewedCombat } from "../combat-scene.js";
 import { actionTickCost } from "../effect-values.js";
 import { t } from "./i18n.js";
 import { getTimelineApp } from "./state.js";
@@ -91,7 +92,7 @@ export async function toggleWaiting(combatant) {
 }
 
 export function getCombatant(id) {
-  const combatants = game.combat?.combatants;
+  const combatants = viewedCombat()?.combatants;
   if (!combatants || !id) return null;
   return combatants.get?.(id) ?? [...combatants].find(c => c.id === id) ?? null;
 }
@@ -117,17 +118,17 @@ export function getCombatantInfo(combatant) {
   };
 }
 
-export function getEvents(combat = game.combat) {
+export function getEvents(combat = viewedCombat()) {
   const events = combat?.getFlag(MODULE_ID, "events");
   return Array.isArray(events) ? clone(events) : [];
 }
 
 export async function setEvents(events) {
-  if (!game.combat) return;
-  await game.combat.setFlag(MODULE_ID, "events", clone(events ?? []));
+  if (!viewedCombat()) return;
+  await viewedCombat().setFlag(MODULE_ID, "events", clone(events ?? []));
 }
 
-export async function clearEvents(combat = game.combat) {
+export async function clearEvents(combat = viewedCombat()) {
   if (!game.user?.isGM || !combat) return;
   await combat.unsetFlag(MODULE_ID, "events");
   await combat.unsetFlag(MODULE_ID, "totalTicks");
@@ -135,7 +136,7 @@ export async function clearEvents(combat = game.combat) {
 }
 
 export async function addEvent(event) {
-  if (!game.combat) return;
+  if (!viewedCombat()) return;
   const events = getEvents();
   const created = {
     ...clone(event),
@@ -189,7 +190,7 @@ export function getEventById(id) {
   return getEvents().find(event => event.id === id) ?? null;
 }
 
-export function getCombatantAndEventsList({ combat = game.combat, forDisplay = true } = {}) {
+export function getCombatantAndEventsList({ combat = viewedCombat(), forDisplay = true } = {}) {
   const combatants = combat?.combatants;
   if (!combatants) return [];
 
@@ -214,7 +215,7 @@ export function getCombatantAndEventsList({ combat = game.combat, forDisplay = t
 // The active GM serializes additive bookings and timeline advancement per encounter.
 const normalizationQueues = new WeakMap();
 
-export function normalizeTicks(combat = game.combat) {
+export function normalizeTicks(combat = viewedCombat()) {
   if (!combat?.started || !isNormalizationAuthority()) return Promise.resolve();
   const previous = normalizationQueues.get(combat) ?? Promise.resolve();
   const next = previous.catch(() => {}).then(async () => {
@@ -227,7 +228,7 @@ export function normalizeTicks(combat = game.combat) {
       const data = getCombatantData(combatant);
       data.ticks += requests.reduce((sum, [, ticks]) => sum + ticks, 0);
       if (data.ticks > 0) data.isWaiting = false;
-      const update = Object.fromEntries(requests.map(([id]) => [`flags.ucurifunke.pendingTicks.-=${id}`, null]));
+      const update = Object.fromEntries(requests.map(([id]) => [`flags.ucurifunke.pendingTicks.${id}`, new foundry.data.operators.ForcedDeletion()]));
       update["flags.ucurifunke.data"] = JSON.stringify(data);
       await combatant.update(update, { tickCombatNormalization: true });
     }

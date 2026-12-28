@@ -347,6 +347,7 @@
 .uq-effect-heading > i { flex:none; margin-top:.2rem; font-size:.95rem; }
 .uq-effect-heading > div { min-width:0; flex:1; }
 .uq-effect-card .uq-effect-title { font-family:inherit; font-variant:normal; text-transform:none; letter-spacing:normal; margin:0; border:0; color:inherit; font-size:1rem; font-weight:700; line-height:1.3; white-space:normal; overflow:visible; overflow-wrap:anywhere; }
+.tick-combat-card.uq-token-hover { outline:3px solid #8bd1ff; outline-offset:2px; box-shadow:0 0 10px #8bd1ff88; }
 .uq-effect-card .uq-effect-actor { margin:.25rem 0 0; color:inherit; font-size:.85rem; font-weight:500; line-height:1.35; white-space:normal; overflow-wrap:anywhere; }
 .uq-effect-card .uq-effect-description { font-weight:400; margin:0; color:inherit; font-size:.85rem; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; opacity:1; }
 .uq-effect-meta { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .6rem; }

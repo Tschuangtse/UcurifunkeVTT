@@ -6,7 +6,7 @@ test("timeline redraws and closes without constructing or closing a context menu
   let prepared = 0;
   let closed = 0;
   let visibilityChanges = 0;
-  globalThis.Hooks = { callAll(name) { if (name === "ucurifunkeTimelineVisibility") visibilityChanges++; } };
+  globalThis.Hooks = { on() {}, callAll(name) { if (name === "ucurifunkeTimelineVisibility") visibilityChanges++; } };
   globalThis.foundry = { applications: { api: {
     ApplicationV2: class {
       async _preRender() { prepared++; }

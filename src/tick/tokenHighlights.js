@@ -1,9 +1,9 @@
 import { getCombatantData } from "./data.js";
 import { getTimelineApp } from "./state.js";
+import { viewedCombat } from "../combat-scene.js";
 
 // Per-client overlays: never change token ownership, selection, or targeting.
 const highlights = new WeakMap();
-const suppressedMarkers = new WeakMap();
 
 function timelineIsVisible() {
   const timeline = getTimelineApp();
@@ -12,21 +12,10 @@ function timelineIsVisible() {
 
 export function refreshTokenHighlight(token, enabled = timelineIsVisible()) {
   if (!token || token.destroyed || token.isPreview) return;
-  const combat = game.combat;
+  const combat = viewedCombat();
   const combatant = enabled && combat?.combatants?.find(entry =>
     entry.tokenId === token.id && entry.sceneId === token.document.parent?.id);
   const inTickCombat = Boolean(combatant);
-  if (token.turnMarker) {
-    if (inTickCombat) {
-      if (!suppressedMarkers.has(token.turnMarker)) {
-        suppressedMarkers.set(token.turnMarker, token.turnMarker.visible);
-      }
-      token.turnMarker.visible = false;
-    } else if (suppressedMarkers.has(token.turnMarker)) {
-      token.turnMarker.visible = suppressedMarkers.get(token.turnMarker);
-      suppressedMarkers.delete(token.turnMarker);
-    }
-  }
 
   const active = inTickCombat && !combatant.hidden && !combatant.isDefeated
     && !token.document.hidden && token.isVisible && getCombatantData(combatant).ticks === 0;

@@ -7,6 +7,8 @@ import { refreshTokenHighlight } from "../../src/tick/tokenHighlights.js";
 import { setTimelineApp } from "../../src/tick/state.js";
 
 function encounter(ticks, { started = true, events = [], waiting = [] } = {}) {
+  globalThis.foundry ??= {};
+  foundry.data ??= { operators: { ForcedDeletion: class ForcedDeletion {} } };
   const writes = [];
   const combat = {
     started, flags: { events, totalTicks: 0, tickBaselineEstablished: started },
@@ -38,7 +40,11 @@ function encounter(ticks, { started = true, events = [], waiting = [] } = {}) {
     async update(changes) {
       for (const [key, value] of Object.entries(changes)) {
         if (key === "flags.ucurifunke.data") this.data = value;
-        else if (key.startsWith("flags.ucurifunke.pendingTicks.-=")) delete this.pending[key.split("-=")[1]];
+        else if (key.startsWith("flags.ucurifunke.pendingTicks.")) {
+          assert.ok(!key.includes("-="), "pending tick cleanup uses the V14 deletion operator");
+          assert.ok(value instanceof foundry.data.operators.ForcedDeletion);
+          delete this.pending[key.split(".").at(-1)];
+        }
       }
     },
     async setFlag(_scope, _key, value) { this.data = value; }
@@ -275,7 +281,7 @@ test("initiative evaluates the requested formula and writes the initial tick val
   assert.deepEqual(values(), [17]);
 });
 
-test("zero-tick outlines follow the timeline and restore native marker visibility", t => {
+test("zero-tick outlines follow the timeline without overriding the native marker setting", t => {
   const { combat } = encounter([0, 0, 5]);
   const timeline = { rendered: true, minimized: false };
   setTimelineApp(timeline);
@@ -294,7 +300,7 @@ test("zero-tick outlines follow the timeline and restore native marker visibilit
   });
   for (const token of tokens) refreshTokenHighlight(token);
   assert.deepEqual(tokens.map(token => Boolean(token.children[0]?.visible)), [true, true, false]);
-  assert.ok(tokens.every(token => !token.controlled && !token.turnMarker.visible));
+  assert.ok(tokens.every(token => !token.controlled && token.turnMarker.visible));
   timeline.rendered = false;
   for (const token of tokens) refreshTokenHighlight(token);
   assert.ok(tokens.every(token => !token.children[0]?.visible && token.turnMarker.visible));

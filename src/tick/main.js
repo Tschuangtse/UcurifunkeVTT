@@ -1,5 +1,5 @@
 import { effectEntries } from "../effect-timeline.js";
-import { encounterSceneId } from "../combat-scene.js";
+import { encounterSceneId, viewedCombat } from "../combat-scene.js";
 import { t } from "./i18n.js";
 import { clearEvents, getCombatantAndEventsList, isNormalizationAuthority, normalizeTicks } from "./data.js";
 import { TimelineApp } from "./timeline.js";
@@ -57,11 +57,11 @@ async function refreshTimeline({ open = false } = {}) {
   const app = getTimelineApp();
   if (!app) return;
 
-  const hasItems = getCombatantAndEventsList().length > 0 || effectEntries(game.combat, {continuous:true}).length > 0;
-  if (!hasItems) {
-    if (app.rendered) await app.close();
-    return;
-  }
+  const hasItems = getCombatantAndEventsList().length > 0 || effectEntries(viewedCombat(), {continuous:true}).length > 0;
+  // An empty snapshot is not a request to close the window. Foundry can briefly
+  // expose no viewed combat while its tracker is re-rendering during a booking.
+  // Keep an already-open timeline open; do not auto-open an empty one.
+  if (!hasItems && !app.rendered) return;
 
   if (open || app.rendered) {
     await app.render({ force: open || !app.rendered });
@@ -111,13 +111,13 @@ function replaceCombatTracker(_app, element) {
     empty.textContent = t("noEncounter");
     empty.value = "";
     empty.disabled = true;
-    empty.selected = !game.combat;
+    empty.selected = !viewedCombat();
     encounters.append(empty);
     for (const combat of getEncounterChoices(sceneCombats)) {
       const option = document.createElement("option");
       option.value = combat.id;
       option.textContent = combat.label;
-      option.selected = combat.id === game.combat?.id;
+      option.selected = combat.id === viewedCombat()?.id;
       encounters.append(option);
     }
     encounters.addEventListener("change", async () => {
@@ -196,16 +196,17 @@ Hooks.once("ready", async () => {
   } finally {
     setTimelineApp(new TimelineApp());
     // Foundry selects the viewed encounter while rendering its combat tracker.
-    // On login (especially for players), game.combat can still be null here.
+    // On login (especially for players), viewedCombat() can still be null here.
     // Wait for that local UI selection before deciding whether to open the
     // timeline; the action dock intentionally depends on its visibility.
-    await ui.combat?.render({ force: true });
+    await globalThis.ui?.combat?.render({ force: true });
     await refreshTimeline({ open: true });
   }
   console.info(`${MODULE_ID} | ${MODULE_TITLE} ready`);
 });
 
 Hooks.on("renderCombatTracker", replaceCombatTracker);
+Hooks.on("renderCombatTracker", () => refreshTimeline());
 Hooks.on("renderChatMessageHTML", localizeActionMessage);
 Hooks.on("canvasReady", () => refreshTimeline());
 Hooks.on("userConnected", async () => {
@@ -224,7 +225,7 @@ Hooks.on("preCreateCombat", combat => {
 Hooks.on("createCombat", async combat => {
   if (isNormalizationAuthority()) await clearEvents(combat);
   if (combat.active) await reconcileActiveEncounter(combat.scene?.id);
-  if (combat === game.combat) await refreshTimeline({ open: true });
+  if (combat === viewedCombat()) await refreshTimeline({ open: true });
 });
 
 Hooks.on("preUpdateCombat", (combat, changes) => {
@@ -256,7 +257,7 @@ Hooks.on("createCombatant", async combatant => {
     const scene = encounterSceneId(combatant.parent);
     if (scene) await combatant.parent.update({scene});
   }
-  if (combatant.parent !== game.combat) return;
+  if (combatant.parent !== viewedCombat()) return;
   await normalizeTicks(combatant.parent);
   await refreshTimeline({ open: true });
 });
@@ -279,6 +280,6 @@ Hooks.on("deleteCombatant", async combatant => {
 });
 
 Hooks.on("updateActor", async actor => {
-  const relevant = game.combat?.combatants?.some?.(combatant => combatant.actor?.id === actor.id) ?? false;
+  const relevant = viewedCombat()?.combatants?.some?.(combatant => combatant.actor?.id === actor.id) ?? false;
   if (relevant) await refreshTimeline();
 });

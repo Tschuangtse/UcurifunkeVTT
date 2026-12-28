@@ -2,6 +2,7 @@ import { weaponDamage } from "./weapon-damage.js";
 import { applyCheckEffects } from "./effect-values.js";
 import { postRoll, prepareRoll } from "./checks.js";
 import { linkAttack, selectedAttackTarget } from "./combat-workflow.js";
+import { applyCombatPosture } from "./combat-posture.js";
 
 const COMMAND = /^\/(attributecheck|skillcheck|at|pa|fk)(?=\s|$)\s*([^\r\n]*)$/i;
 const INTEGER = /^[+-]?\d+$/;
@@ -52,13 +53,14 @@ export function registerCheckCommands(commands) {
           return false;
         }
         const actor = foundry.documents.ChatMessage.getSpeakerActor(chatData.speaker);
+        check = applyCombatPosture(actor, check);
         if (actor?.isOwner) check = applyCheckEffects(actor,check);
         const target = actor?.isOwner && selectedAttackTarget(actor, check);
         if (target) {
           const weapon = actor.items.find(item => item.type === "weapon" && item.name === check.weapon);
           check = linkAttack(actor, check, target, weaponDamage(actor, weapon), 0);
         }
-        const modifiers = await prepareRoll(check);
+        const modifiers = await prepareRoll(check, "", { actor });
         if (modifiers) await postRoll(actor || null, check, modifiers, chatData.speaker);
         return false;
       }

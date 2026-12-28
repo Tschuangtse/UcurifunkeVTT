@@ -1,5 +1,6 @@
 import { effectiveActor, applyCheckEffects } from "./effect-values.js";
 import { CONDITION_CATALOG } from "./condition-catalog.js";
+import { applyCombatPosture } from "./combat-posture.js";
 
 export const conditionKey = name => name.toLocaleLowerCase("de").replaceAll("ä", "ae")
   .replaceAll("ö", "oe").replaceAll("ü", "ue").replaceAll("ß", "ss");
@@ -99,6 +100,7 @@ export function situationalConditionOptions(data, check) {
 
 export function applyConditionEffects(actor, check, situation = {}) {
   actor = effectiveActor(actor);
+  check = applyCombatPosture(actor, check);
   const effects = conditionEffects(actor.system);
   const combat = check.kind === "combat";
   if (effects.blocked) throw new Error("Keine Probe möglich: handlungsunfähig durch Lähmung (GS 0).");

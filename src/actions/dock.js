@@ -4,10 +4,12 @@ import { requestCost, saveTickOverride } from "./cost-dialog.js";
 import { requestFocus } from "../combat-focus.js";
 import { dodgeCheck, postRoll, prepareRoll, weaponCheck } from "../checks.js";
 import { applyConditionEffects } from "../conditions.js";
-import { dodgeFields, dodgeOptions, linkAttack, selectedAttackTarget } from "../combat-workflow.js";
+import { dodgeFieldsFor, dodgeOptions, linkAttack, selectedAttackTarget } from "../combat-workflow.js";
 import { getCombatantInfo } from "../tick/data.js";
 import { getTimelineApp } from "../tick/state.js";
 import { weaponDamage } from "../weapon-damage.js";
+import { assertPostureAction } from "../combat-posture.js";
+import { viewedCombat } from "../combat-scene.js";
 
 export class ActionDock {
   constructor({ getGame = () => game, getCanvas = () => globalThis.canvas, notify = message => ui.notifications.warn(message),
@@ -20,7 +22,7 @@ export class ActionDock {
   refresh() {
     const game = this.getGame();
     const timeline = getTimelineApp();
-    if (!game.user || !game.combat?.started || !timeline?.rendered || timeline.minimized
+    if (!game.user || !viewedCombat(game)?.started || !timeline?.rendered || timeline.minimized
       || this.getCanvas()?.tokens?.controlled?.some(token => ["object", "bodypart"].includes(token.actor?.type))
       || !game.settings.get(SETTINGS_SCOPE, "enabled")) {
       this.root?.remove();
@@ -134,6 +136,7 @@ export class ActionDock {
     try {
       const weaponAction = ["melee", "opportunity", "ranged", "parry", "parry-maneuver"].includes(id);
       const actor = selection.combatant.actor;
+      assertPostureAction(actor, id);
       if (id === "stance") {
         if (!actor?.isOwner) throw new Error(OWNERSHIP_ERROR);
         const focus = await this.focusPrompt(actor, selection.token.name);
@@ -154,9 +157,10 @@ export class ActionDock {
       const weapon = weaponAction && cost.weaponId ? actor.items.get(cost.weaponId) : null;
       let check = id === "dodge" && actor ? dodgeCheck(actor, { ticks: getCombatantInfo(selection.combatant).ticks })
         : weapon ? weaponCheck(actor, weapon, mode) : null;
+      if (check && id === "parry-maneuver") check = { ...check, maneuver: true };
       if (id === "dodge" && !check) throw new Error("Für diesen Akteur ist kein Ausweichwert hinterlegt.");
       const target = check && selectedAttackTarget(actor, check);
-      const modifiers = check ? await prepareRoll(check, id === "dodge" ? dodgeFields : "", { actor }) : null;
+      const modifiers = check ? await prepareRoll(check, id === "dodge" ? dodgeFieldsFor(actor) : "", { actor }) : null;
       if (check && modifiers === null) return;
       if (id === "dodge") {
         const situation = dodgeOptions(modifiers.fields, getCombatantInfo(selection.combatant).ticks);

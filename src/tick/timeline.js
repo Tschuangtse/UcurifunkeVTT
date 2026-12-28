@@ -1,6 +1,8 @@
 import { effectEntries } from "../effect-timeline.js";
 import { bindEffectHighlights, clearEffectHighlight } from "../effect-highlights.js";
 import { SYSTEM_DIALOG_CLASSES } from "../appearance.js";
+import { refreshTimelineHover } from "./timelineHover.js";
+import { viewedCombat } from "../combat-scene.js";
 import { getLanguage, strings, t } from "./i18n.js";
 import {
   addEvent,
@@ -163,14 +165,14 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
       labels: strings(),
       language: getLanguage().toUpperCase(),
       list,
-      continuousEffects: effectEntries(game.combat, {continuous:true}),
-      continuousOpen: this.element?.querySelector(".uq-continuous-effects")?.open ?? effectEntries(game.combat, {continuous:true}).length > 0,
+      continuousEffects: effectEntries(viewedCombat(), {continuous:true}),
+      continuousOpen: this.element?.querySelector(".uq-continuous-effects")?.open ?? effectEntries(viewedCombat(), {continuous:true}).length > 0,
       isGM: Boolean(game.user?.isGM),
       scale,
       limited: Number(game.settings.get(MODULE_ID, "visibleTickGroups")) === 3,
-      totalTicks: parseInteger(game.combat?.getFlag(MODULE_ID, "totalTicks"), 0),
-      started: Boolean(game.combat?.started),
-      hasCombat: Boolean(game.combat)
+      totalTicks: parseInteger(viewedCombat()?.getFlag(MODULE_ID, "totalTicks"), 0),
+      started: Boolean(viewedCombat()?.started),
+      hasCombat: Boolean(viewedCombat())
     };
   }
 
@@ -184,6 +186,7 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     bindEffectHighlights(this.element);
+    refreshTimelineHover();
     this.fitToTimeline();
     Hooks.callAll("ucurifunkeTimelineVisibility");
   }
@@ -198,12 +201,14 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async minimize(...args) {
     clearEffectHighlight();
     const result = await super.minimize(...args);
+    refreshTimelineHover();
     Hooks.callAll("ucurifunkeTimelineVisibility");
     return result;
   }
 
   async maximize(...args) {
     const result = await super.maximize(...args);
+    refreshTimelineHover();
     Hooks.callAll("ucurifunkeTimelineVisibility");
     return result;
   }
@@ -213,7 +218,7 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
     // Later data refreshes must preserve a manually resized window.
     if (this._hasInitialSize) return;
     const groups = groupedTimeline().length;
-    const desired = 40 + (groups * 190) + (effectEntries(game.combat, {continuous:true}).length ? 250 : 0);
+    const desired = 40 + (groups * 190) + (effectEntries(viewedCombat(), {continuous:true}).length ? 250 : 0);
     const viewportLimit = Math.max(360, (globalThis.innerWidth ?? 1280) - 120);
     const width = Math.min(Math.max(desired, 360), viewportLimit);
     const scale = Number(game.settings.get(MODULE_ID, "scale") ?? 1);
@@ -248,7 +253,7 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async _onAddEvent() {
     if (!game.user?.isGM) return;
-    if (!game.combat) {
+    if (!viewedCombat()) {
       ui.notifications?.warn(t("needEncounter"));
       return;
     }
@@ -311,16 +316,16 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async _onStartCombat() {
-    if (!game.user?.isGM || !game.combat || game.combat.started) return;
-    await game.combat.setFlag(MODULE_ID, "totalTicks", 0);
-    if (!game.combat.started) await game.combat.startCombat();
+    if (!game.user?.isGM || !viewedCombat() || viewedCombat().started) return;
+    await viewedCombat().setFlag(MODULE_ID, "totalTicks", 0);
+    if (!viewedCombat().started) await viewedCombat().startCombat();
     await normalizeTicks();
     await this.render();
   }
 
   static async _onEndCombat() {
-    if (!game.user?.isGM || !game.combat?.started) return;
-    await game.combat.endCombat();
+    if (!game.user?.isGM || !viewedCombat()?.started) return;
+    await viewedCombat().endCombat();
     this.render();
   }
 

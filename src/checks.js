@@ -5,10 +5,11 @@ import { postDiceMessage } from "./dice-message.js";
 import { combatFocus, focusModifier } from "./combat-focus.js";
 import { effectiveTicks, weaponTickFields } from "./weapon-ticks.js";
 import { applyConditionEffects, conditionEffects, situationalConditionOptions } from "./conditions.js";
+import { applyCombatPosture, combatPosture } from "./combat-posture.js";
 
 export function evaluateCheck(check, dice, modifier = 0, confirmation) {
   const target = check.value + modifier;
-  if (check.title === "Ausweichen" || check.mode === "AT" && check.exchange?.mode === "AT" && check.exchange.target) {
+  if (check.title === "Ausweichen" || check.mode === "PA" && check.opposedQuality != null || check.mode === "AT" && check.exchange?.mode === "AT" && check.exchange.target) {
     const quality = target - dice[0];
     return { quality, success: quality >= 0 && (check.opposedQuality == null || quality > check.opposedQuality),
       critical: false, fumble: false };
@@ -88,10 +89,11 @@ export function dodgeCheck(actor, { ticks = 0, running = false, posture = 0, cra
   const focus = -combatFocus(actor);
   const impairment = actor.system.impairment ?? 0;
   const reaction = Math.max(0, Math.floor(ticks / 10)) * 4;
+  posture = Math.max(posture, combatPosture(actor));
   const penalties = [["Reaktion bei " + ticks + " Ticks", reaction], ["Nach dem Rennen", running ? 4 : 0],
     ["Überanstrengung (RE)", conditionEffects(actor.system).reactionPenalty],
     ["Körperlage", posture], ["Beengte Umgebung", cramped]].filter(([, value]) => value);
-  return { kind: "combat", mode: "PA", title: "Ausweichen", name: "Ausweichen", impairment,
+  return { kind: "combat", mode: "PA", title: "Ausweichen", name: "Ausweichen", impairment, _uqPosture: true,
     breakdown: [base, 0, focus, 0], penalties, value: base + focus - impairment - penalties.reduce((n, [, v]) => n + v, 0) };
 }
 
@@ -102,7 +104,7 @@ const normalizeModifier = value => validModifier(Number(value)) ? Number(value) 
 function conditionNotice(check) {
   const penalties = [
     ...(check.conditionPenalties ?? []).map(({ name, value }) => name + " −" + value),
-    ...(check.penalties ?? []).filter(([name]) => name === "Überanstrengung (RE)")
+    ...(check.penalties ?? []).filter(([name]) => name === "Überanstrengung (RE)" || name.startsWith("Körperlage"))
       .map(([name, value]) => name + " −" + value)
   ];
   const modifiers=(check.effectModifiers??[]).map(row=>row.name+" "+(row.value>0?"+":"")+row.value);
@@ -110,6 +112,7 @@ function conditionNotice(check) {
 }
 
 export async function prepareRoll(check, fields = "", { allowBlind = true, actor, preview } = {}) {
+  check = applyCombatPosture(actor, check);
   const type = { attribute: "Attributsprobe", skill: "Fertigkeitsprobe" }[check.kind];
   const choices = actor ? situationalConditionOptions(actor.system, check) : [];
   const checked = value => [true, 1, "1", "true", "on"].includes(value);
@@ -196,12 +199,13 @@ export async function prepareRoll(check, fields = "", { allowBlind = true, actor
 }
 
 export async function postRoll(actor, check, modifiers = {}, speaker) {
+  check = applyCombatPosture(actor, check);
   modifiers = { ...modifiers, penalty: normalizeModifier(modifiers.penalty), bonus: normalizeModifier(modifiers.bonus) };
   const Roll = foundry.dice.Roll;
   const combat = check.kind === "combat";
   const roll = await new Roll(combat ? "1d20" : "3d20").evaluate();
   const dice = roll.dice[0].results.map(die => die.result);
-  const opposed = check.title === "Ausweichen" || check.exchange?.mode === "AT" && check.exchange.target;
+  const opposed = check.title === "Ausweichen" || check.mode === "PA" && check.opposedQuality != null || check.exchange?.mode === "AT" && check.exchange.target;
   const confirmation = combat && !opposed && [1, 20].includes(dice[0]) ? await new Roll("1d20").evaluate() : null;
   const result = evaluateCheck(check, dice, modifiers.bonus - modifiers.penalty, confirmation?.total);
   const content = renderCheckCard(check, dice, modifiers, result, confirmation?.total);

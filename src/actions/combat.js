@@ -1,5 +1,6 @@
 import * as tickApi from "../tick/data.js";
 import { actionTickCost } from "../effect-values.js";
+import { viewedCombat } from "../combat-scene.js";
 
 export const MODULE_ID = "ucurifunke-quick-combat-actions";
 export const SETTINGS_SCOPE = "ucurifunke";
@@ -8,7 +9,7 @@ export const OWNERSHIP_ERROR = "Keine Berechtigung für diesen Akteur.";
 // Token identity matters: multiple tokens can share the same actor.
 export function getSelection(game, canvas) {
   if (!game.user) return { error: OWNERSHIP_ERROR };
-  const combat = game.combat;
+  const combat = viewedCombat(game);
   if (!combat?.started) return { error: "Kein laufender Kampf ausgewählt." };
   if (!canvas?.ready || !canvas.scene) return { error: "Keine Szene aktiv." };
   const selected = canvas.tokens?.controlled ?? [];
