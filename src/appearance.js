@@ -1,4 +1,4 @@
-import { FACING_DESIGNS, FACING_SCALES, facingPreferences, normalizeFacing, previewFacing, guiTabVisible, rollSoundsEnabled } from "./gui-preferences.js";
+import { FACING_DESIGNS, FACING_SCALES, facingPreferences, normalizeFacing, previewFacing, guiTabVisible, rollSoundsEnabled, actionDockAlwaysVisible, previewActionDock } from "./gui-preferences.js";
 import { normalizeRanges, rangePreferences, previewRanges } from "./token-range-data.js";
 import { normalizeGridAppearance, gridAppearance, previewGridAppearance } from "./scene-grid-preferences.js";
 export const SYSTEM_DIALOG_CLASSES = ["ucurifunke-dialog"];
@@ -74,6 +74,9 @@ async function editGuiSettings() {
           </fieldset>
         </section>
         <section role="tabpanel" id="uq-gui-panel-scene" aria-labelledby="uq-gui-tab-scene" data-gui-panel="scene" hidden>
+          <h3>Handlungsleiste</h3>
+          ${checkbox("alwaysShowActionDock", "Handlungsleiste immer anzeigen", actionDockAlwaysVisible())}
+          <p class="hint">Normalerweise wird die Handlungsleiste nur angezeigt, wenn ein Kampf begonnen wurde und die Zeitleiste geöffnet ist. Diese Option zeigt sie für deinen Benutzer dauerhaft an. Handlungen bleiben an die Voraussetzungen des laufenden Kampfes gebunden.</p>
           <h3>Rasterdarstellung</h3>
           ${checkbox("gridEnabled", "Persönliche Rasterdarstellung aktivieren", grid.enabled)}
           <p class="hint">Farbe und Transparenz gelten nur für dich auf allen Szenen. Ohne persönliche Darstellung werden die Vorgaben der jeweiligen Szene verwendet. Rastergröße und Spielregeln bleiben unverändert.</p>
@@ -83,6 +86,7 @@ async function editGuiSettings() {
         </section></div>`, ok: { label: "Speichern", icon: "fa-solid fa-save" },
       render: (_event, dialog) => {
         const root=dialog.element;
+        root.querySelector('[name="alwaysShowActionDock"]').addEventListener("change", event => previewActionDock(event.target.checked));
         const tabs=[...root.querySelectorAll("[data-gui-tab]")];
         const selectTab=button=>{
           for(const tab of tabs){tab.setAttribute("aria-selected",String(tab===button));tab.tabIndex=tab===button?0:-1;}
@@ -139,6 +143,7 @@ async function editGuiSettings() {
       "flags.ucurifunke.mundaneTabs":checked(result.mundaneTabs),
       "flags.ucurifunke.guiShowMagic":checked(result.showMagic),
       "flags.ucurifunke.guiShowClerical":checked(result.showClerical),
+      "flags.ucurifunke.alwaysShowActionDock":checked(result.alwaysShowActionDock),
       "flags.ucurifunke.facingPreferences":normalizeFacing({design:result.facingDesign,scale:result.facingScale,distance:result.facingDistance}),
       "flags.ucurifunke.rangePreferences":normalizeRanges({enabled:checked(result.rangeEnabled),color:result.rangeColor,fontSize:result.rangeFontSize,transparency:result.rangeTransparency}),
       "flags.ucurifunke.gridAppearance":normalizeGridAppearance({enabled:checked(result.gridEnabled),color:result.gridColor??grid.color,transparency:result.gridTransparency??grid.transparency})
@@ -146,5 +151,5 @@ async function editGuiSettings() {
     for (const app of Object.values(foundry.applications.api.ApplicationV2.instances)) {
       if (app.rendered && app.element?.classList.contains("ucurifunke-sheet")) void app.render();
     }
-  } finally { previewFacing(null); previewRanges(null); previewGridAppearance(null); applyDesign(currentDesign()); }
+  } finally { previewFacing(null); previewRanges(null); previewGridAppearance(null); previewActionDock(null); applyDesign(currentDesign()); }
 }

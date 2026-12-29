@@ -2,7 +2,7 @@
   "id": "ucurifunke",
   "title": "Ucurifunke",
   "description": "Charakterimport aus Pedipalpus, Ucurifunke-Proben und Tickkampf.",
-  "version": "0.1.80",
+  "version": "0.1.81",
   "authors": [
     {
       "name": "Tschuangtse"
@@ -61,7 +61,7 @@
   },
   "url": "https://github.com/Tschuangtse/UcurifunkeVTT",
   "manifest": "https://github.com/Tschuangtse/UcurifunkeVTT/releases/latest/download/system.json",
-  "download": "https://github.com/Tschuangtse/UcurifunkeVTT/releases/download/v0.1.80/ucurifunke-v0.1.80.zip",
+  "download": "https://github.com/Tschuangtse/UcurifunkeVTT/releases/download/v0.1.81/ucurifunke-v0.1.81.zip",
   "packs": [
     {
       "name": "effects",

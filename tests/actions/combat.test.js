@@ -4,6 +4,7 @@ import { CATEGORIES, ACTIONS, parseCost } from "../../src/actions/actions.js";
 import { getSelection, addActionTicks } from "../../src/actions/combat.js";
 import { ActionDock } from "../../src/actions/dock.js";
 import { setTimelineApp } from "../../src/tick/state.js";
+import { previewActionDock } from "../../src/gui-preferences.js";
 
 test("the action dock requires a started encounter and a visible timeline", () => {
   const game = { user: {}, combat: { started: false }, settings: { get: () => true } };
@@ -29,7 +30,17 @@ test("the action dock requires a started encounter and a visible timeline", () =
     timeline.rendered = false;
     dock.refresh();
     assert.equal(dock.root, null);
-  } finally { setTimelineApp(null); }
+    game.user.getFlag = () => true;
+    game.combat.started = false;
+    dock.refresh();
+    assert.ok(dock.root, "personal preference shows the dock without a started combat or visible timeline");
+    previewActionDock(false);
+    dock.refresh();
+    assert.equal(dock.root, null, "preview can hide it without changing the saved preference");
+    previewActionDock(null);
+    dock.refresh();
+    assert.ok(dock.root, "closing a preview restores the saved preference");
+  } finally { previewActionDock(null); setTimelineApp(null); }
 });
 
 function fixture() {

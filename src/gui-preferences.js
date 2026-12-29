@@ -33,3 +33,11 @@ export function rollSoundsEnabled() {
   return globalThis.game?.user?.getFlag?.("ucurifunke", "guiRollSounds")
     ?? globalThis.game?.settings?.get?.("ucurifunke", "rollSounds") ?? true;
 }
+let actionDockPreview;
+export function actionDockAlwaysVisible(user = globalThis.game?.user) {
+  return actionDockPreview ?? user?.getFlag?.("ucurifunke", "alwaysShowActionDock") === true;
+}
+export function previewActionDock(value) {
+  actionDockPreview = value == null ? undefined : value === true;
+  globalThis.Hooks?.callAll?.("ucurifunkeActionDockPreferences");
+}

@@ -12,6 +12,7 @@ import { assertPostureAction } from "../combat-posture.js";
 import { viewedCombat } from "../combat-scene.js";
 import { actionRuleError } from "../combat-rules.js";
 import { physicalProbe, physicalFields, readPhysical, sizeDifference } from "../action-probes.js";
+import { actionDockAlwaysVisible } from "../gui-preferences.js";
 
 export class ActionDock {
   constructor({ getGame = () => game, getCanvas = () => globalThis.canvas, notify = message => ui.notifications.warn(message),
@@ -24,8 +25,8 @@ export class ActionDock {
   refresh() {
     const game = this.getGame();
     const timeline = getTimelineApp();
-    if (!game.user || !viewedCombat(game)?.started || !timeline?.rendered || timeline.minimized
-      || this.getCanvas()?.tokens?.controlled?.some(token => ["object", "bodypart"].includes(token.actor?.type))
+    if (!game.user || !actionDockAlwaysVisible(game.user) && (!viewedCombat(game)?.started || !timeline?.rendered || timeline.minimized
+      || this.getCanvas()?.tokens?.controlled?.some(token => ["object", "bodypart"].includes(token.actor?.type)))
       || !game.settings.get(SETTINGS_SCOPE, "enabled")) {
       this.root?.remove();
       this.root = null;
