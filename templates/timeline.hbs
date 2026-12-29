@@ -86,8 +86,15 @@
             </div>
             {{/if}}
 
+            {{#if this.isConcealed}}
+              <p class="tick-combat-hidden-label">{{@root.labels.hidden}}</p>
+              {{#if @root.isGM}}
+              <button type="button" data-action="enterAtTen" data-id="{{this.id}}">{{@root.labels.enterAtTen}}</button>
+              {{/if}}
+            {{else}}
             {{#if this.complexAction}}
               <div class="tick-combat-complex-name">{{this.complexAction.name}}</div>
+            {{/if}}
             {{/if}}
 
             {{#if this.notes}}
@@ -129,6 +136,7 @@
                 </div>
               {{/if}}
             {{else}}
+              {{#unless this.isConcealed}}
               {{#if this.complexAction}}
                 <div class="tick-combat-complex-progress" aria-label="{{@root.labels.actionProgress}}">
                   {{this.complexAction.spent}}/{{this.complexAction.duration}} {{@root.labels.ticks}}
@@ -161,6 +169,7 @@
                   </button>
                 {{/if}}
               {{/if}}
+              {{/unless}}
             {{/if}}
             {{/if}}
           </article>

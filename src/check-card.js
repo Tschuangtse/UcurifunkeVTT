@@ -79,7 +79,7 @@ function renderCombat(check, dice, modifiers, confirmation) {
 export function renderCheckCard(check, dice, modifiers, result, confirmation) {
   const net = modifiers.bonus - modifiers.penalty;
   const combat = check.kind === "combat";
-  const title = combat ? check.title ?? { AT: "Angriff", PA: "Parade", FK: "Fernkampfangriff" }[check.mode]
+  const title = combat ? check.actionLabel ?? check.title ?? { AT: "Angriff", PA: "Parade", FK: "Fernkampfangriff" }[check.mode]
     : check.kind === "attribute" ? `Attributsprobe: <strong>${escapeHtml(check.name)}</strong>`
       : `Fertigkeitsprobe: <strong>${escapeHtml(check.name)}</strong>`;
   const { summary, detail } = combat ? renderCombat(check, dice, modifiers, confirmation)
@@ -92,6 +92,7 @@ export function renderCheckCard(check, dice, modifiers, result, confirmation) {
     ${combat ? "" : `<div>Erschwernis: <strong>${modifiers.penalty}</strong> · Erleichterung: <strong>${modifiers.bonus}</strong> · Netto: <strong>${signed(net)}</strong></div>`}
     ${!combat && check.conditionPenalties?.length ? `<div>Zustandsabzüge: ${check.conditionPenalties
       .map(({ name, value }) => escapeHtml(name) + " −" + value).join(" · ")}</div>` : ""}
+    ${!combat && check.penalties?.length ? `<div>Weitere Abzüge: ${check.penalties.map(([name,value])=>escapeHtml(name)+" −"+value).join(" · ")}</div>` : ""}
     ${detail}
     <footer><span>Qualität: <strong>${result.quality}</strong></span>
       <strong class="ucurifunke-card-outcome${result.success ? " is-success" : ""}">${outcome}</strong></footer>

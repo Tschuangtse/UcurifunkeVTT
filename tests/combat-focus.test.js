@@ -20,13 +20,14 @@ test("switching focus replaces the exported modifier rather than adding it again
 });
 
 test("tick overrides preserve zero and can be removed to restore the source", async () => {
+  globalThis.foundry = { data: { operators: { ForcedDeletion: class ForcedDeletion {} } } };
   const patches = [];
   const actor = { isOwner: true, getFlag: () => ({ melee: { sword: 4 } }), update: async patch => patches.push(patch) };
   await saveTickOverride(actor, "melee", "sword", 0, 8);
   await saveTickOverride(actor, "melee", "sword", 8, 8);
   assert.deepEqual(patches, [
     { "flags.ucurifunke.actionTickOverrides.melee.sword": 0 },
-    { "flags.ucurifunke.actionTickOverrides.melee.-=sword": null }
+    { "flags.ucurifunke.actionTickOverrides.melee.sword": new foundry.data.operators.ForcedDeletion() }
   ]);
 });
 

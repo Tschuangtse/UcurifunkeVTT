@@ -1,6 +1,8 @@
 import * as tickApi from "../tick/data.js";
 import { actionTickCost } from "../effect-values.js";
 import { viewedCombat } from "../combat-scene.js";
+import { actionRuleError } from "../combat-rules.js";
+import { ACTIONS, LEGACY_ACTIONS } from "./actions.js";
 
 export const MODULE_ID = "ucurifunke-quick-combat-actions";
 export const SETTINGS_SCOPE = "ucurifunke";
@@ -36,9 +38,13 @@ export function assertSameSelection(expected, current) {
 export async function addActionTicks(expected, ticks, { game, canvas, actionId, loadApi = () => tickApi }) {
   if (!Number.isInteger(ticks) || ticks < 0 || ticks > 32) throw new Error("Ungültige Tickkosten.");
   assertSameSelection(expected, getSelection(game, canvas));
+  const ruleError = actionRuleError(expected.combatant, ACTIONS.get(actionId) ?? LEGACY_ACTIONS.get(actionId));
+  if (ruleError) throw new Error(ruleError);
   const api = await loadApi();
   // Recheck permissions and identity before persisting.
   assertSameSelection(expected, getSelection(game, canvas));
-  if (ticks === 0 && actionTickCost(0,expected.token.document,actionId)===0) return 0;
+  const changedRule = actionRuleError(expected.combatant, ACTIONS.get(actionId) ?? LEGACY_ACTIONS.get(actionId));
+  if (changedRule) throw new Error(changedRule);
+  if (ticks === 0 && !actionId && actionTickCost(0,expected.token.document,actionId)===0) return 0;
   return actionId ? api.queueActionTicks(expected.combatant, ticks, {actionId}) : api.queueActionTicks(expected.combatant, ticks);
 }

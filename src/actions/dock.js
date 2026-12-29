@@ -10,6 +10,8 @@ import { getTimelineApp } from "../tick/state.js";
 import { weaponDamage } from "../weapon-damage.js";
 import { assertPostureAction } from "../combat-posture.js";
 import { viewedCombat } from "../combat-scene.js";
+import { actionRuleError } from "../combat-rules.js";
+import { physicalProbe, physicalFields, readPhysical, sizeDifference } from "../action-probes.js";
 
 export class ActionDock {
   constructor({ getGame = () => game, getCanvas = () => globalThis.canvas, notify = message => ui.notifications.warn(message),
@@ -122,7 +124,11 @@ export class ActionDock {
       button.setAttribute("aria-expanded", String(button.dataset.category === this.expanded));
     }
     const blocked = selection.error && selection.error !== OWNERSHIP_ERROR;
-    for (const button of this.root.querySelectorAll("[data-action-id]")) button.disabled = this.busy || Boolean(blocked);
+    for (const button of this.root.querySelectorAll("[data-action-id]")) {
+      const error = !selection.error && actionRuleError(selection.combatant, ACTIONS.get(button.dataset.actionId));
+      button.disabled = this.busy || Boolean(blocked) || Boolean(error);
+      if (error) button.title = error;
+    }
     this.root.setAttribute("aria-busy", String(this.busy));
   }
 
@@ -131,10 +137,12 @@ export class ActionDock {
     if (this.busy || !action) return;
     const selection = getSelection(this.getGame(), this.getCanvas());
     if (selection.error) { this.notify(selection.error); return; }
+    const ruleError = actionRuleError(selection.combatant, action);
+    if (ruleError) { this.notify(ruleError); return; }
     this.busy = true;
     this.update();
     try {
-      const weaponAction = ["melee", "opportunity", "ranged", "parry", "parry-maneuver"].includes(id);
+      const weaponAction = ["melee", "opportunity", "ranged", "parry", "approach", "retreat", "intervene"].includes(id);
       const actor = selection.combatant.actor;
       assertPostureAction(actor, id);
       if (id === "stance") {
@@ -150,28 +158,57 @@ export class ActionDock {
         this.collapse();
         return;
       }
-      const cost = action.ticks === null || ((weaponAction || id === "reload") && actor?.items?.some(item => item.type === "weapon"))
+      const cost = action.ticks === null || ["parry", "retreat", "intervene"].includes(id) || ((weaponAction || id === "reload") && actor?.items?.some(item => item.type === "weapon"))
         ? await this.costPrompt(action, selection) : action.ticks;
       if (cost === null || cost === undefined) return;
-      const mode = id === "ranged" ? "FK" : id.startsWith("parry") ? "PA" : "AT";
+      const mode = id === "ranged" ? "FK" : ["parry", "retreat", "intervene"].includes(id) ? "PA" : "AT";
       const weapon = weaponAction && cost.weaponId ? actor.items.get(cost.weaponId) : null;
       let check = id === "dodge" && actor ? dodgeCheck(actor, { ticks: getCombatantInfo(selection.combatant).ticks })
-        : weapon ? weaponCheck(actor, weapon, mode) : null;
-      if (check && id === "parry-maneuver") check = { ...check, maneuver: true };
+        : id === "retreat" && cost.weaponId === "dodge" ? dodgeCheck(actor)
+        : id === "ram" ? physicalProbe(actor) : weapon ? weaponCheck(actor, weapon, mode) : null;
+      if (["approach", "retreat", "intervene"].includes(id) && !check) throw new Error("Bitte eine passende Waffe oder Ausweichen wählen.");
+      if (id === "intervene") check = { kind: "combat", mode: "PA", name: "Dazwischengehen", value: Math.round(check.value / 2), attackName: "Halbierter Paradewert" };
+      if (check) check = { ...check, reactive: action.kind === "reaction",
+        ...(cost.maneuver ? { maneuver: true } : {}) };
       if (id === "dodge" && !check) throw new Error("Für diesen Akteur ist kein Ausweichwert hinterlegt.");
-      const target = check && selectedAttackTarget(actor, check);
-      const modifiers = check ? await prepareRoll(check, id === "dodge" ? dodgeFieldsFor(actor) : "", { actor }) : null;
+      const target = check && selectedAttackTarget(actor, ["retreat", "ram", "intervene"].includes(id) ? {mode:"AT"} : check);
+      const targetDocument = target && foundry.utils.fromUuidSync(target.uuid);
+      if (["retreat", "ram"].includes(id) && !targetDocument?.actor) throw new Error("Bitte genau einen Gegner als Ziel markieren.");
+      if (id === "retreat") check = { ...check, opposedQuality: targetDocument.actor.system.reaction ?? 0 };
+      if (["approach", "retreat", "intervene"].includes(id)) check = { ...check, actionLabel: action.name, actionId: id };
+      const intervention = id === "intervene" && target && [...game.messages].reverse().find(message => {
+        const exchange = message.getFlag("ucurifunke", "exchange");
+        return exchange?.type === "attack" && exchange.success && exchange.target === target.uuid && !message.blind && !message.whisper.length
+          && !game.messages.some(other => other.getFlag("ucurifunke", "exchange")?.type === "damage" && other.getFlag("ucurifunke", "exchange")?.attack === message.id);
+      });
+      const extraFields = id === "dodge" ? dodgeFieldsFor(actor) : id === "ram" ? physicalFields(actor, check, sizeDifference(actor, targetDocument.actor))
+        : id === "intervene" ? `<p>${intervention ? "Geschützt wird: " + selection.token.name.replaceAll("<","&lt;") + " → " + target.name.replaceAll("<","&lt;") : "Für die Zuordnung zur Angriffskarte den geschützten Verbündeten als Ziel markieren."}</p><div class="form-group"><label>Angriffsqualität</label><input name="opposedQuality" type="number" step="1" value="${intervention?.getFlag("ucurifunke","exchange")?.quality ?? 0}" required></div>` : "";
+      const modifiers = check ? await prepareRoll(check, extraFields, { actor }) : null;
       if (check && modifiers === null) return;
       if (id === "dodge") {
         const situation = dodgeOptions(modifiers.fields, getCombatantInfo(selection.combatant).ticks);
         if (!situation) return;
         check = dodgeCheck(actor, situation);
       }
+      if (id === "ram") check = readPhysical(actor, check, modifiers.fields);
+      if (id === "intervene") {
+        const quality = Number(modifiers.fields.opposedQuality);
+        if (!Number.isSafeInteger(quality)) throw new Error("Bitte eine ganze Angriffsqualität eingeben.");
+        check = { ...check, opposedQuality: quality };
+      }
       const adjusted = check && applyConditionEffects(actor, check, modifiers.conditionSituation);
+      if (intervention && game.messages.some(m => { const e=m.getFlag("ucurifunke","exchange"); return e?.type==="intervention"&&e.attack===intervention.id&&e.responder===selection.token.id; })) throw new Error("Dieser Akteur hat auf diesen Angriff bereits mit Dazwischengehen reagiert.");
       const ticks = parseCost(cost.ticks ?? cost);
-      const booked = await this.applyTicks(selection, ticks, { game: this.getGame(), canvas: this.getCanvas(), actionId: id });
-      await saveTickOverride(actor, id, cost.weaponId, ticks, cost.importedTicks);
-      if (adjusted) await postRoll(actor, linkAttack(actor, adjusted, target, weaponDamage(actor, weapon), booked ?? ticks), modifiers);
+      const booked = await this.applyTicks(selection, ticks, { game: this.getGame(), canvas: this.getCanvas(), actionId: cost.maneuver ? "parry-maneuver" : id });
+      if (!cost.autoManeuver) await saveTickOverride(actor, id, cost.weaponId, ticks, cost.importedTicks);
+      if (adjusted) {
+        const prepared = { ...adjusted, _uqActionBooked: true };
+        const linked = id === "ram" ? { ...prepared, exchange: { type: "ram", mode:"RAM", target: target.uuid, attacker: actor.uuid }, bookedTicks: booked ?? ticks }
+          : ["retreat", "intervene"].includes(id) ? { ...prepared, bookedTicks: booked ?? ticks,
+            ...(intervention ? {exchange:{type:"intervention",attack:intervention.id,responder:selection.token.id}} : {}) }
+          : linkAttack(actor, prepared, target, weaponDamage(actor, weapon), booked ?? ticks);
+        await postRoll(actor, linked, modifiers);
+      }
       this.collapse();
     } catch (error) {
       console.error(`${MODULE_ID} | Handlung fehlgeschlagen`, error);

@@ -5,26 +5,24 @@
 export const CATEGORIES = [
   { id: "offensive", label: "Offensiv", title: "Offensive Handlungen", icon: "fa-solid fa-khanda", actions: [
     { id: "melee", kind: "action", name: "Nahkampfangriff", ticks: null, hint: "Waffengeschwindigkeit in Ticks." },
-    { id: "opportunity", kind: "reaction", name: "Gelegenheitsangriff", ticks: null, hint: "Halbe Waffengeschwindigkeit in Ticks." },
-    { id: "ranged", kind: "action", name: "Fernkampfangriff", ticks: 4 },
     { id: "approach", kind: "action", name: "Annähern", ticks: null, hint: "Waffengeschwindigkeit in Ticks." },
+    { id: "ranged", kind: "action", name: "Fernkampfangriff", ticks: 4 },
     { id: "retreat", kind: "action", name: "Entfernen", ticks: 8 },
+    { id: "opportunity", kind: "reaction", name: "Gelegenheitsangriff", ticks: null, hint: "Halbe Waffengeschwindigkeit in Ticks." },
     { id: "ram", kind: "action", name: "Rammen", ticks: null, hint: "Gesamtkosten: 4 Ticks + Anzahl der Felder Distanz. Die 4 Ticks des Verteidigers werden separat verbucht." }
   ] },
   { id: "defensive", label: "Defensiv", title: "Defensive Handlungen", icon: "fa-solid fa-shield-halved", actions: [
     { id: "dodge", kind: "reaction", name: "Ausweichen", ticks: 4 },
     { id: "intervene", kind: "reaction", name: "Dazwischengehen", ticks: 8 },
     { id: "parry", kind: "reaction", name: "Parade", ticks: 4 },
-    { id: "parry-maneuver", kind: "reaction", name: "Parade mit Manöver", ticks: 8 },
     { id: "allow-hit", kind: "reaction", name: "Treffer zulassen", ticks: 0 }
   ] },
   { id: "movement", label: "Bewegung", title: "Bewegungshandlungen", icon: "fa-solid fa-person-walking", actions: [
-    { id: "stand", kind: "action", name: "Aufstehen", ticks: 6, hint: "Je Positionswechsel: liegend → kniend oder kniend → stehend." },
+    { id: "stand", kind: "action", name: "Aufstehen", ticks: 4, hint: "Je Positionswechsel: liegend → kniend oder kniend → stehend." },
     { id: "crawl", kind: "action", name: "Kriechen", ticks: 4 },
     { id: "make-room", kind: "reaction", name: "Platz machen", ticks: 2 },
     { id: "step", kind: "action", name: "Schritt", ticks: 2, hint: "Umdrehen ist beim Schritt kostenlos enthalten." },
     { id: "run", kind: "action", name: "Rennen", ticks: 4 },
-    { id: "turn", kind: "action", name: "Umdrehen", ticks: 1, hint: "Je Drehung um 45°." },
     { id: "pull-back", kind: "action", name: "Zurückreißen", ticks: 8, hint: "8 Ticks für den Anwender. Die 4 Ticks des Ziels werden separat verbucht." }
   ] },
   { id: "tactical", label: "Taktisch", title: "Taktische Handlungen", icon: "fa-solid fa-chess", actions: [
@@ -42,6 +40,12 @@ export const CATEGORIES = [
 ];
 
 export const ACTIONS = new Map(CATEGORIES.flatMap(category => category.actions.map(action => [action.id, action])));
+// Kept for stored effect filters and pending requests from a client awaiting reload.
+export const LEGACY_ACTIONS = new Map([
+  ["parry-maneuver", { id: "parry-maneuver", kind: "reaction", name: "Parade mit defensivem Manöver", ticks: 8 }],
+  ["turn", { id: "turn", kind: "action", name: "Umdrehen", ticks: 1 }],
+  ["ram-defense", { id: "ram-defense", kind: "reaction", name: "Rammen abwehren", ticks: 4 }]
+]);
 export const VARIABLE_COST = Object.freeze({ min: 0, max: 32, default: 8 });
 
 export function parseCost(value) {

@@ -1,12 +1,23 @@
 import { SYSTEM_DIALOG_CLASSES } from "../appearance.js";
 import { t } from "./i18n.js";
-import { getCombatantData, setCombatantData } from "./data.js";
+import { getCombatantData, setCombatantData, normalizeTicks } from "./data.js";
 import { conditionEffects } from "../conditions.js";
+import { isConcealed, isDefeated } from "../combat-rules.js";
+import { viewedCombat } from "../combat-scene.js";
 
 export function canRollInitiative(combatant) {
-  return Boolean(combatant?.parent && !combatant.parent.started
-    && !getCombatantData(combatant).complexAction
+  return Boolean(combatant?.parent && !isDefeated(combatant) && (!combatant.parent.started || isConcealed(combatant))
+    && (isConcealed(combatant) || !getCombatantData(combatant).complexAction)
     && (game.user?.isGM || combatant.isOwner));
+}
+
+export async function revealAtTicks(combatant, ticks) {
+  if (!canRollInitiative(combatant) || !Number.isSafeInteger(ticks)) return false;
+  await setCombatantData(combatant, { ...getCombatantData(combatant), ticks: combatant.parent.started ? Math.max(0, ticks) : ticks, isWaiting: false });
+  if (combatant.hidden) await combatant.update({ hidden: false });
+  if (combatant.token?.hidden) await combatant.token.update({ hidden: false });
+  await normalizeTicks(combatant.parent);
+  return true;
 }
 
 export function validateInitiativeValues(reaction, impairment) {
@@ -47,13 +58,11 @@ export async function rollInitiative(combatant) {
     ui.notifications?.warn(t("invalidInitiative"));
     return;
   }
-  if (!canRollInitiative(combatant) || combat !== game.combat) return;
+  if (!canRollInitiative(combatant) || combat !== viewedCombat()) return;
   const roll = await new foundry.dice.Roll(
     "30 - @reaction + @impairment - 1d6", { reaction, impairment }
   ).evaluate();
   // A GM may have started the encounter while the dialog or roll was open.
-  if (!canRollInitiative(combatant) || combat !== game.combat) return;
-  await setCombatantData(combatant, {
-    ...getCombatantData(combatant), ticks: roll.total, isWaiting: false
-  });
+  if (!canRollInitiative(combatant) || combat !== viewedCombat()) return;
+  await revealAtTicks(combatant, roll.total);
 }

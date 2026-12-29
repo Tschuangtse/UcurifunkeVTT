@@ -1,5 +1,6 @@
 const scope = "ucurifunke";
 const handlers = new Map();
+const permissions = new Map();
 let running = false;
 let tasks = Promise.resolve();
 export function serializeAutomation(fn) {
@@ -10,7 +11,10 @@ export function serializeAutomation(fn) {
 export const automationAuthority = () => Boolean(globalThis.game?.user?.isGM
   && (!game.users.activeGM || game.users.activeGM.id === game.user.id));
 
-export function registerAutomation(kind, handler) { handlers.set(kind, handler); }
+export function registerAutomation(kind, handler, { canRequest } = {}) {
+  handlers.set(kind, handler);
+  if (canRequest) permissions.set(kind, canRequest);
+}
 
 export async function requestAutomation(kind, target, payload = {}) {
   if (!game.user?.isGM && !game.users.activeGM) throw new Error("Für diese Änderung muss eine Spielleitung verbunden sein.");
@@ -48,7 +52,9 @@ export async function processAutomation() {
         if (typeof request.target !== "string" || request.target.length > 512) throw new Error("Ungültiges Ziel.");
         const document = await fromUuid(request.target);
         if (!document) throw new Error("Das Ziel ist nicht mehr vorhanden.");
-        if (!user.isGM && !document.canUserModify(user, "update")) throw new Error("Keine Berechtigung für dieses Ziel.");
+        const customPermission = permissions.get(request.kind);
+        if (!user.isGM && !(customPermission ? await customPermission({ user, document, payload: request.payload })
+          : document.canUserModify(user, "update"))) throw new Error("Keine Berechtigung für dieses Ziel.");
         request.plan = [...game.users].filter(owner => owner.isGM).map(owner => owner.getFlag(scope, "automationPlans")?.[user.id + id]).find(Boolean);
         const savePlan = async plan => {
           await game.user.setFlag(scope, `automationPlans.${user.id + id}`, plan);
@@ -75,8 +81,8 @@ export async function updateActorOnce(actor, receipt, changes) {
   return true;
 }
 
-Hooks.on("updateUser", (_user, changes) => {
+globalThis.Hooks?.on("updateUser", (_user, changes) => {
   if (changes.flags?.ucurifunke?.automationRequests) void processAutomation();
 });
-Hooks.on("userConnected", () => void processAutomation());
-Hooks.once("ready", () => void processAutomation());
+globalThis.Hooks?.on("userConnected", () => void processAutomation());
+globalThis.Hooks?.once?.("ready", () => void processAutomation());

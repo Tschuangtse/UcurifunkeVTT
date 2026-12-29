@@ -19,7 +19,7 @@ import {
   updateEvent
 } from "./data.js";
 import { editEvent } from "./editEvent.js";
-import { canRollInitiative, rollInitiative } from "./initiative.js";
+import { canRollInitiative, rollInitiative, revealAtTicks } from "./initiative.js";
 import { groupTimeline } from "./timelineView.js";
 import { refreshTokenHighlights } from "./tokenHighlights.js";
 import { advanceComplexAction, canAdvanceComplexAction, cancelComplexAction, canManageComplexAction, promptComplexAction } from "./complexAction.js";
@@ -67,6 +67,7 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
       endCombat: this._onEndCombat,
       editItem: this._onEditItem,
       rollInitiative: this._onRollInitiative,
+      enterAtTen: this._onEnterAtTen,
       fastForward: this._onFastForward,
       deleteEvent: this._onDeleteEvent,
       toggleWait: this._onToggleWait,
@@ -279,6 +280,14 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const combatant = getCombatant(target.dataset.id);
     if (!canRollInitiative(combatant)) return;
     await rollInitiative(combatant);
+    await this.render();
+  }
+
+  static async _onEnterAtTen(_event, target) {
+    if (!game.user?.isGM) return;
+    const combatant = getCombatant(target.dataset.id);
+    if (!combatant || !(combatant.hidden || combatant.token?.hidden)) return;
+    await revealAtTicks(combatant, 10);
     await this.render();
   }
 

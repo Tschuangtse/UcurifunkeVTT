@@ -65,6 +65,8 @@
   gap: .65rem;
 }
 .uqca-cost-content input { width: 100%; }
+.uqca-cost-content .uqca-maneuver-field { display: flex; gap: .55rem; align-items: center; }
+.uqca-cost-content .uqca-maneuver-field input { width: auto; }
 .uqca-tick-field { display: flex; align-items: center; gap: .55rem; }
 .uqca-tick-field button { width: auto; }
 @media (max-width: 480px) {

@@ -36,6 +36,7 @@ function fixture() {
   const combatant = { id: "combatant-a", tokenId: "token-a", sceneId: "scene-a", actor: { id: "shared-actor" } };
   const other = { id: "combatant-b", tokenId: "token-b", sceneId: "scene-a", actor: combatant.actor };
   const combat = { started: true, combatants: [combatant, other] };
+  combatant.parent = other.parent = combat;
   const game = { user: { isGM: true }, modules: new Map([["tick-combat", { active: true }]]), combat };
   const canvas = { ready: true, scene: { id: "scene-a" }, tokens: { controlled: [{ id: "token-a", document: { parent: { id: "scene-a" } } }] } };
   const calls = [];
@@ -46,12 +47,13 @@ function fixture() {
 }
 
 test("complete four-category catalogue and exact fixed rule costs", () => {
-  assert.deepEqual(CATEGORIES.map(category => category.actions.length), [6, 5, 7, 10]);
-  assert.equal(ACTIONS.size, 28);
+  assert.deepEqual(CATEGORIES.map(category => category.actions.length), [6, 4, 6, 10]);
+  assert.equal(ACTIONS.size, 26);
   assert.equal(ACTIONS.get("parry").ticks, 4);
-  assert.equal(ACTIONS.get("parry-maneuver").ticks, 8);
-  assert.equal(ACTIONS.get("stand").ticks, 6);
-  assert.equal(ACTIONS.get("turn").ticks, 1);
+  assert.equal(ACTIONS.has("parry-maneuver"), false);
+  assert.equal(ACTIONS.get("stand").ticks, 4);
+  assert.equal(ACTIONS.has("turn"), false);
+  assert.deepEqual(CATEGORIES[0].actions.map(a=>a.id), ["melee", "approach", "ranged", "retreat", "opportunity", "ram"]);
   assert.equal(ACTIONS.get("allow-hit").ticks, 0);
   for (const id of ["melee", "opportunity", "approach", "ram", "skill", "reload", "draw"]) {
     assert.equal(ACTIONS.get(id).ticks, null);

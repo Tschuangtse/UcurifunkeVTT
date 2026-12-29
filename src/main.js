@@ -18,6 +18,8 @@ import "./effects.js";
 import "./token-radial.js";
 import "./keyword-migration.js";
 import "./combat-marker-default.js";
+import "./defeat.js";
+import "./damage-workflow.js";
 import { UcurifunkeActor } from "./actor.js";
 import { UcurifunkeItem } from "./item.js";
 import { CharacterData, EquipmentData, ObjectData, WeaponData, BodyPartData, EffectData } from "./models.js";

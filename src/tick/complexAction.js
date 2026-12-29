@@ -1,8 +1,11 @@
 import { actionTickCost } from "../effect-values.js";
 import { SYSTEM_DIALOG_CLASSES } from "../appearance.js";
 import { t } from "./i18n.js";
-import { getCombatantData, normalizeTicks, setCombatantData } from "./data.js";
+import { getCombatantData, queueCombatMutation, setCombatantData, isNormalizationAuthority } from "./data.js";
 import { COMPLEX_ACTION_INTERVAL, isComplexActionDuration } from "./complexActionData.js";
+import { ownTurn, isDefeated } from "../combat-rules.js";
+import { viewedCombat } from "../combat-scene.js";
+import { registerAutomation, requestAutomation } from "../automation-queue.js";
 
 const pendingUpdates = new WeakSet();
 const pendingDialogs = new WeakSet();
@@ -35,8 +38,8 @@ function stepDuration(target, direction) {
 }
 
 export function canManageComplexAction(combatant) {
-  return Boolean(combatant && combatant.parent === game.combat && !combatant.hidden
-    && !combatant.token?.hidden && !combatant.isDefeated
+  return Boolean(combatant && combatant.parent === viewedCombat() && !combatant.hidden
+    && !combatant.token?.hidden && !isDefeated(combatant)
     && (game.user?.isGM || combatant.isOwner));
 }
 
@@ -44,70 +47,62 @@ export function getSelectedCombatant() {
   const controlled = globalThis.canvas?.tokens?.controlled ?? [];
   if (controlled.length !== 1) return null;
   const token = controlled[0];
-  return game.combat?.combatants?.find(combatant => combatant.tokenId === token.id
+  return viewedCombat()?.combatants?.find(combatant => combatant.tokenId === token.id
     && combatant.sceneId === token.document?.parent?.id) ?? null;
 }
 
-export async function beginComplexAction(combatant, { name, duration }) {
-  name = String(name ?? "").trim();
-  if (!canManageComplexAction(combatant) || !name || !isComplexActionDuration(duration)
-    || pendingUpdates.has(combatant)) return false;
-  const data = getCombatantData(combatant);
-  if (data.complexAction) return false;
-  pendingUpdates.add(combatant);
-  try {
-    await setCombatantData(combatant, {
-      ...data,
-      ticks: data.ticks + actionTickCost(COMPLEX_ACTION_INTERVAL, combatant.token, "complex"),
-      isWaiting: false,
-      complexAction: duration > COMPLEX_ACTION_INTERVAL
-        ? { name, duration, spent: COMPLEX_ACTION_INTERVAL } : null
-    });
-    if (duration === COMPLEX_ACTION_INTERVAL) await announceComplexAction(combatant, name, "actionFinished");
-    await normalizeTicks(combatant.parent);
-    return true;
-  } finally { pendingUpdates.delete(combatant); }
-}
-
-export function canAdvanceComplexAction(combatant) {
-  if (!canManageComplexAction(combatant)) return false;
-  const data = getCombatantData(combatant);
-  return Boolean(data.complexAction && data.ticks === 0);
-}
-
-export async function advanceComplexAction(combatant) {
-  if (!canAdvanceComplexAction(combatant) || pendingUpdates.has(combatant)) return false;
-  pendingUpdates.add(combatant);
-  try {
+async function performComplexAction(combatant, operation, { name, duration } = {}) {
+  return queueCombatMutation(combatant.parent, async () => {
+    if (!ownTurn(combatant, { allowComplex: operation !== "begin" })) return false;
     const data = getCombatantData(combatant);
-    const action = data.complexAction;
-    const spent = action.spent + COMPLEX_ACTION_INTERVAL;
-    await setCombatantData(combatant, {
-      ...data,
-      ticks: actionTickCost(COMPLEX_ACTION_INTERVAL, combatant.token, "complex"),
-      complexAction: spent < action.duration ? { ...action, spent } : null
-    });
-    if (spent === action.duration) await announceComplexAction(combatant, action.name, "actionFinished");
-    await normalizeTicks(combatant.parent);
+    if (operation === "begin") {
+      name = String(name ?? "").trim();
+      if (data.complexAction || !name || !isComplexActionDuration(duration)) return false;
+      const interval = Math.min(COMPLEX_ACTION_INTERVAL, duration);
+      await setCombatantData(combatant, { ...data, ticks: actionTickCost(interval, combatant.token, "complex"),
+        isWaiting: false, complexAction: duration > interval ? { name, duration, spent: interval } : null });
+      if (duration === interval) await announceComplexAction(combatant, name, "actionFinished");
+    } else if (operation === "advance") {
+      if (!data.complexAction) return false;
+      const action = data.complexAction, interval = Math.min(COMPLEX_ACTION_INTERVAL, action.duration - action.spent);
+      const spent = action.spent + interval;
+      await setCombatantData(combatant, { ...data, ticks: actionTickCost(interval, combatant.token, "complex"),
+        complexAction: spent < action.duration ? { ...action, spent } : null });
+      if (spent === action.duration) await announceComplexAction(combatant, action.name, "actionFinished");
+    } else if (operation === "cancel") {
+      if (!data.complexAction) return false;
+      await setCombatantData(combatant, { ...data, complexAction: null });
+      await announceComplexAction(combatant, data.complexAction.name, "actionCancelled");
+    } else throw new Error("Unbekannte komplexe Handlung.");
     return true;
-  } finally { pendingUpdates.delete(combatant); }
+  });
 }
-
-export async function cancelComplexAction(combatant) {
-  if (!canManageComplexAction(combatant) || pendingUpdates.has(combatant)) return false;
-  const data = getCombatantData(combatant);
-  if (!data.complexAction) return false;
+registerAutomation("complexAction", async ({ document, payload }) => {
+  if (document.documentName !== "Combatant") throw new Error("Ungültiger Kampfteilnehmer.");
+  return performComplexAction(document, payload.operation, payload);
+});
+async function requestComplexAction(combatant, operation, payload = {}) {
+  if (!canManageComplexAction(combatant) || pendingUpdates.has(combatant)
+    || !ownTurn(combatant, { allowComplex: operation !== "begin" })) return false;
   pendingUpdates.add(combatant);
   try {
-    await setCombatantData(combatant, { ...data, complexAction: null });
-    await announceComplexAction(combatant, data.complexAction.name, "actionCancelled");
-    return true;
+    if (isNormalizationAuthority()) return await performComplexAction(combatant, operation, payload);
+    return await requestAutomation("complexAction", combatant.uuid, { ...payload, operation });
   } finally { pendingUpdates.delete(combatant); }
 }
+export function beginComplexAction(combatant, { name, duration }) {
+  return requestComplexAction(combatant, "begin", { name, duration });
+}
+export function canAdvanceComplexAction(combatant) {
+  return canManageComplexAction(combatant) && Boolean(getCombatantData(combatant).complexAction)
+    && ownTurn(combatant, { allowComplex: true });
+}
+export function advanceComplexAction(combatant) { return requestComplexAction(combatant, "advance"); }
+export function cancelComplexAction(combatant) { return requestComplexAction(combatant, "cancel"); }
 
 export async function promptComplexAction() {
   const combatant = getSelectedCombatant();
-  if (!canManageComplexAction(combatant)) {
+  if (!canManageComplexAction(combatant) || !ownTurn(combatant)) {
     ui.notifications?.warn(t("selectToken"));
     return false;
   }
@@ -126,7 +121,7 @@ export async function promptComplexAction() {
       </label>
       <label class="tick-combat-field"><span>${t("duration")}</span>
         <span class="tick-combat-duration">
-          <input class="tick-combat-duration-input" name="duration" aria-label="${t("duration")}" type="number" min="8" step="8" value="8" required>
+          <input class="tick-combat-duration-input" name="duration" aria-label="${t("duration")}" type="number" min="1" max="1000000" step="1" value="8" required>
           <button type="button" class="tick-combat-duration-step" data-action="increaseComplexDuration" title="${t("increaseDuration")}" aria-label="${t("increaseDuration")}"><i class="fa-solid fa-caret-up" aria-hidden="true"></i></button>
           <button type="button" class="tick-combat-duration-step" data-action="decreaseComplexDuration" title="${t("decreaseDuration")}" aria-label="${t("decreaseDuration")}"><i class="fa-solid fa-caret-down" aria-hidden="true"></i></button>
         </span>

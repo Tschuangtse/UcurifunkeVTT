@@ -6,6 +6,7 @@ import { combatFocus, focusModifier } from "./combat-focus.js";
 import { effectiveTicks, weaponTickFields } from "./weapon-ticks.js";
 import { applyConditionEffects, conditionEffects, situationalConditionOptions } from "./conditions.js";
 import { applyCombatPosture, combatPosture } from "./combat-posture.js";
+import { applyReactionPenalty, assertCheckTurn } from "./combat-reactions.js";
 
 export function evaluateCheck(check, dice, modifier = 0, confirmation) {
   const target = check.value + modifier;
@@ -93,7 +94,7 @@ export function dodgeCheck(actor, { ticks = 0, running = false, posture = 0, cra
   const penalties = [["Reaktion bei " + ticks + " Ticks", reaction], ["Nach dem Rennen", running ? 4 : 0],
     ["Überanstrengung (RE)", conditionEffects(actor.system).reactionPenalty],
     ["Körperlage", posture], ["Beengte Umgebung", cramped]].filter(([, value]) => value);
-  return { kind: "combat", mode: "PA", title: "Ausweichen", name: "Ausweichen", impairment, _uqPosture: true,
+  return { kind: "combat", mode: "PA", title: "Ausweichen", name: "Ausweichen", impairment, _uqPosture: true, _uqReaction: true,
     breakdown: [base, 0, focus, 0], penalties, value: base + focus - impairment - penalties.reduce((n, [, v]) => n + v, 0) };
 }
 
@@ -111,7 +112,9 @@ function conditionNotice(check) {
   return [penalties.length ? "Zustandsabzüge: " + penalties.join(" · ") : "", modifiers.length?"Effekte: "+modifiers.join(" · "):""].filter(Boolean).join(" | ");
 }
 
-export async function prepareRoll(check, fields = "", { allowBlind = true, actor, preview } = {}) {
+export async function prepareRoll(check, fields = "", { allowBlind = true, actor, preview, bindFields } = {}) {
+  assertCheckTurn(actor, check);
+  check = applyReactionPenalty(actor, check);
   check = applyCombatPosture(actor, check);
   const type = { attribute: "Attributsprobe", skill: "Fertigkeitsprobe" }[check.kind];
   const choices = actor ? situationalConditionOptions(actor.system, check) : [];
@@ -150,6 +153,7 @@ export async function prepareRoll(check, fields = "", { allowBlind = true, actor
     rejectClose: false, modal: true,
     ok: { label: "Würfeln", icon: "fa-solid fa-dice-d20" },
     render: (_event, dialog) => {
+      bindFields?.(dialog.element);
       if (actor || preview) dialog.element.addEventListener("change", event => {
         if (!event.target.matches('select, input[name^="condition-"]')) return;
         const { name, form, checked } = event.target;
@@ -199,6 +203,8 @@ export async function prepareRoll(check, fields = "", { allowBlind = true, actor
 }
 
 export async function postRoll(actor, check, modifiers = {}, speaker) {
+  assertCheckTurn(actor, check);
+  check = applyReactionPenalty(actor, check);
   check = applyCombatPosture(actor, check);
   modifiers = { ...modifiers, penalty: normalizeModifier(modifiers.penalty), bonus: normalizeModifier(modifiers.bonus) };
   const Roll = foundry.dice.Roll;

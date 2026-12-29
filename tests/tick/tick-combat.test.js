@@ -35,8 +35,8 @@ function encounter(ticks, { started = true, events = [], waiting = [] } = {}) {
   combat.combatants = ticks.map((ticks, index) => ({
     id: String(index), name: String(index), parent: combat, isOwner: true,
     data: JSON.stringify({ ticks, isWaiting: waiting.includes(index) }),
-    pending: {},
-    getFlag(_scope, key) { return key === "pendingTicks" ? this.pending : this.data; },
+    pending: {}, extraFlags: {},
+    getFlag(_scope, key) { return key === "pendingTicks" ? this.pending : key === "data" ? this.data : this.extraFlags[key]; },
     async update(changes) {
       for (const [key, value] of Object.entries(changes)) {
         if (key === "flags.ucurifunke.data") this.data = value;
@@ -45,6 +45,7 @@ function encounter(ticks, { started = true, events = [], waiting = [] } = {}) {
           assert.ok(value instanceof foundry.data.operators.ForcedDeletion);
           delete this.pending[key.split(".").at(-1)];
         }
+        else if (key.startsWith("flags.ucurifunke.tickErrors.")) this.extraFlags.tickErrors = { ...this.extraFlags.tickErrors, [key.split('.').at(-1)]: value };
       }
     },
     async setFlag(_scope, _key, value) { this.data = value; }
@@ -61,6 +62,18 @@ test("finishing a booking never reopens or positions a closed timeline",async()=
   setTimelineApp({rendered:false,render(){renders++;},fitToTimeline(){fits++;}});
   try{await normalizeTicks(combat);assert.equal(renders,0);assert.equal(fits,0);}
   finally{setTimelineApp(null);}
+});
+
+test("the authority accepts only one simultaneous action at tick zero while preserving a reaction", async()=>{
+  const {combat,values}=encounter([0,0]);const c=combat.combatants[0];
+  c.pending={first:{ticks:8,actionId:"melee"},second:{ticks:8,actionId:"melee"},reaction:{ticks:4,actionId:"parry"}};
+  await normalizeTicks(combat);assert.deepEqual(values(),[12,0]);assert.match(c.extraFlags.tickErrors.second,/eigenen Zug/);assert.deepEqual(c.pending,{});
+});
+
+test("a hidden token cannot spend action or reaction costs, and free allowing a hit preserves waiting",async()=>{
+  const{combat,values}=encounter([0,0]);const c=combat.combatants[0];c.token={hidden:true};c.pending={hit:{ticks:4,actionId:"parry"}};
+  await normalizeTicks(combat);assert.deepEqual(values(),[0,0]);assert.match(c.extraFlags.tickErrors.hit,/Verborgene/);
+  c.token.hidden=false;c.data=JSON.stringify({ticks:0,isWaiting:true});c.pending={free:{ticks:0,actionId:"allow-hit"}};await normalizeTicks(combat);assert.equal(getCombatantData(c).isWaiting,true);
 });
 
 test("initiative remains absolute before combat starts", async () => {

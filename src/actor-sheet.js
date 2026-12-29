@@ -522,7 +522,7 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
       if (bookDodge) check.bookedTicks = await addActionTicks(dodgeSelection, 4, { game, canvas, actionId:"dodge" });
       if (bookTicks) bookedTicks = await addActionTicks(selection, check.ticks, { game, canvas, actionId:{AT:"melee",PA:"parry",FK:"ranged"}[check.mode] });
       if (check.kind === "combat" && !check.title) check = linkAttack(actor, check, attackTarget, damage, bookTicks ? bookedTicks : attackTarget ? 0 : undefined);
-      await postRoll(actor, check, modifier);
+      await postRoll(actor, { ...check, _uqActionBooked: bookTicks || bookDodge }, modifier);
     } catch (error) {
       ui.notifications.error(error.message);
     } finally {

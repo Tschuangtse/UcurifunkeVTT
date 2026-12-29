@@ -18,6 +18,8 @@ export function weaponChoices(action, items = [], actor) {
       reload: fields.reload,
       ranged: !melee && Number.isInteger(attack) ? fields.ranged : null,
       parry: fields.parry,
+      retreat: melee && Number.isInteger(parry) ? 8 : null,
+      intervene: melee && Number.isInteger(parry) ? 8 : null,
       "parry-maneuver": melee && Number.isInteger(parry) ? parryTicks + 4 : null
     };
     const cost = costs[action.id];
@@ -51,6 +53,7 @@ export async function requestCost(action, selection) {
   const owner = selection.combatant.actor;
   const overrides = owner?.getFlag?.("ucurifunke", "actionTickOverrides")?.[action.id] ?? {};
   const choices = weaponChoices(action, owner?.items, owner);
+  if (action.id === "retreat") choices.push({ id: "dodge", name: "Ausweichen", ticks: 8 });
   if (choices.length) {
     const weaponLabel = document.createElement("label");
     weaponLabel.textContent = "Waffe";
@@ -78,6 +81,14 @@ export async function requestCost(action, selection) {
   row.className = "uqca-tick-field";
   row.append(label, input, reset);
   fields.append(row);
+  if (action.id === "parry") {
+    const maneuver = document.createElement("label");
+    maneuver.className = "uqca-maneuver-field";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox"; checkbox.name = "defensiveManeuver";
+    maneuver.append(checkbox, " Defensives Manöver?");
+    fields.append(maneuver);
+  }
   const preview = document.createElement("p");
   preview.setAttribute("data-effect-tick-preview", "");
   preview.hidden = true;
@@ -101,8 +112,11 @@ export async function requestCost(action, selection) {
         const field = elements.namedItem("ticks");
         if (!field.reportValidity()) throw new Error("Bitte eine ganze Tickzahl von 0 bis 32 eingeben.");
         const ticks = parseCost(field.value);
-        if (weapon) return { ticks, weaponId: weapon.id, importedTicks: weapon.ticks };
-        return { ticks, importedTicks: Number(initialCost) };
+        const maneuver = elements.namedItem("defensiveManeuver")?.checked ?? false;
+        const autoManeuver = maneuver && field.dataset.autoManeuver === "true";
+        const extra = action.id === "parry" ? { maneuver, autoManeuver } : {};
+        if (weapon) return { ticks, weaponId: weapon.id, importedTicks: weapon.ticks, ...extra };
+        return { ticks, importedTicks: Number(initialCost), ...extra };
       }
     },
     render: (_event, dialog) => {
@@ -114,20 +128,33 @@ export async function requestCost(action, selection) {
       const key = () => selected()?.id ?? "manual";
       const source = () => selected()?.ticks ?? Number(initialCost);
       const drafts = new Map();
+      const maneuver = action.id === "parry" ? dialog.element.querySelector('[name="defensiveManeuver"]') : null;
+      const adjustManeuver = () => {
+        if (maneuver?.checked && Number(field.value) === 4) {
+          field.value = "8"; field.dataset.autoManeuver = "true";
+        } else if (!maneuver?.checked && field.dataset.autoManeuver === "true") {
+          if (Number(field.value) === 8) field.value = "4";
+          delete field.dataset.autoManeuver;
+        }
+        updatePreview();
+      };
       const preview = dialog.element.querySelector("[data-effect-tick-preview]");
       const updatePreview = () => {
         if (!preview) return;
         const base = field.valueAsNumber ?? Number(field.value);
-        const final = actionTickCost(base, selection.token?.document, action.id);
+        const final = actionTickCost(base, selection.token?.document, maneuver?.checked ? "parry-maneuver" : action.id);
         preview.hidden = !Number.isFinite(base) || final === base;
         preview.textContent = "Mit aktiven Effekten: " + final + " Ticks";
       };
       const updateCost = () => {
         field.value = drafts.get(key()) ?? String(overrides[key()] ?? source());
+        delete field.dataset.autoManeuver;
+        adjustManeuver();
         updatePreview();
       };
+      maneuver?.addEventListener("change", adjustManeuver);
       field.addEventListener("input", updatePreview);
-      field.addEventListener("input", () => drafts.set(key(), field.value));
+      field.addEventListener("input", () => { delete field.dataset.autoManeuver; drafts.set(key(), field.value); });
       resetButton.addEventListener("click", async () => {
         const resetKey = key();
         drafts.set(resetKey, String(source()));

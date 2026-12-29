@@ -1,6 +1,7 @@
 import { effectiveActor, applyCheckEffects } from "./effect-values.js";
 import { CONDITION_CATALOG } from "./condition-catalog.js";
 import { applyCombatPosture } from "./combat-posture.js";
+import { applyReactionPenalty } from "./combat-reactions.js";
 
 export const conditionKey = name => name.toLocaleLowerCase("de").replaceAll("ä", "ae")
   .replaceAll("ö", "oe").replaceAll("ü", "ue").replaceAll("ß", "ss");
@@ -99,10 +100,11 @@ export function situationalConditionOptions(data, check) {
 }
 
 export function applyConditionEffects(actor, check, situation = {}) {
+  check = applyReactionPenalty(actor, check);
   actor = effectiveActor(actor);
   check = applyCombatPosture(actor, check);
   const effects = conditionEffects(actor.system);
-  const combat = check.kind === "combat";
+  const combat = check.kind === "combat" || check.combatContext;
   if (effects.blocked) throw new Error("Keine Probe möglich: handlungsunfähig durch Lähmung (GS 0).");
   if (combat && effects.pain === 3) throw new Error("Keine Kampfprobe möglich: handlungsunfähig durch Schmerz III.");
   if (combat && check.mode !== "PA" && effects.dazed === 3) throw new Error("Keine offensive Kampfprobe möglich: Benommen III.");

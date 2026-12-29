@@ -10,7 +10,7 @@ export function assertPostureAction(actor, actionId) {
   if (actionId === "parry-maneuver") throw new Error("Liegend sind keine Manöver möglich.");
 }
 export function applyCombatPosture(actor, check) {
-  if (!actor || check.kind !== "combat") return check;
+  if (!actor || !(check.kind === "combat" || check.combatContext)) return check;
   const posture = combatPosture(actor);
   if (posture === 4 && ["AT", "FK"].includes(check.mode)) throw new Error("Liegend sind keine offensiven Handlungen möglich.");
   if (posture === 4 && check.maneuver) throw new Error("Liegend sind keine Manöver möglich.");

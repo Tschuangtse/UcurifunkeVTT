@@ -5,7 +5,7 @@ import { advanceComplexAction, beginComplexAction, canAdvanceComplexAction, canc
 import { getCombatantData, getCombatantInfo, normalizeTicks, setNote, setTicks, toggleWaiting } from "../../src/tick/data.js";
 import { isComplexActionDuration } from "../../src/tick/complexActionData.js";
 
-function fixture({ started = false } = {}) {
+function fixture({ started = true } = {}) {
   const warnings = [];
   const messages = [];
   globalThis.foundry = { documents: { ChatMessage: {
@@ -28,7 +28,7 @@ function fixture({ started = false } = {}) {
   combat.combatants = [0, 1].map(index => ({
     id: String(index), parent: combat, tokenId: "token" + index, sceneId: "scene",
     isOwner: true, data: JSON.stringify({ ticks: 0, notes: "Keep notes" }),
-    getFlag() { return this.data; },
+    getFlag(_scope, key) { return key === "data" ? this.data : undefined; },
     async setFlag(_scope, _key, value) { this.data = value; }
   }));
   globalThis.game = { combat, user: { id: "gm", isGM: true }, users: { activeGM: { id: "gm" } } };
@@ -39,9 +39,9 @@ function fixture({ started = false } = {}) {
   return { combat, actor: combat.combatants[0], other: combat.combatants[1], token, warnings, messages };
 }
 
-test("durations must be safe whole multiples of eight, starting at eight", () => {
-  for (const value of [8, 16, 24, 32, 800]) assert.equal(isComplexActionDuration(value), true);
-  for (const value of [0, -8, 7, 9, 12, 8.5, NaN, Infinity, "16"]) assert.equal(isComplexActionDuration(value), false);
+test("durations accept whole final partial intervals", () => {
+  for (const value of [1, 7, 8, 9, 10, 12, 16, 24, 32, 800]) assert.equal(isComplexActionDuration(value), true);
+  for (const value of [0, -8, 8.5, 1000001, NaN, Infinity, "16"]) assert.equal(isComplexActionDuration(value), false);
 });
 
 test("exactly one selected token must match both token and scene IDs", async () => {
@@ -60,8 +60,10 @@ test("exactly one selected token must match both token and scene IDs", async () 
 test("beginning an action costs eight ticks and preserves the other combatant data", async () => {
   const { actor } = fixture();
   await setTicks(actor, 4);
+  assert.equal(await beginComplexAction(actor, { name: "Reload crossbow", duration: 32 }), false);
+  await setTicks(actor, 0);
   assert.equal(await beginComplexAction(actor, { name: "  Reload crossbow  ", duration: 32 }), true);
-  assert.equal(getCombatantData(actor).ticks, 12);
+  assert.equal(getCombatantData(actor).ticks, 8);
   assert.equal(getCombatantData(actor).notes, "Keep notes");
   assert.deepEqual(getCombatantData(actor).complexAction, { name: "Reload crossbow", duration: 32, spent: 8 });
   assert.equal(await beginComplexAction(actor, { name: "Replace action", duration: 16 }), false);
@@ -108,9 +110,11 @@ test("cancellation preserves scheduled ticks and posts one escaped message", asy
   actor.isOwner = false;
   assert.equal(await cancelComplexAction(actor), false);
   assert.equal(messages.length, 0);
+  await setTicks(actor, 0);
   actor.isOwner = true;
+  game.user.isGM = true;
   assert.deepEqual(await Promise.all([cancelComplexAction(actor), cancelComplexAction(actor)]), [true, false]);
-  assert.equal(getCombatantData(actor).ticks, 8);
+  assert.equal(getCombatantData(actor).ticks, 0);
   assert.equal(getCombatantInfo(actor).complexAction, null);
   assert.deepEqual(messages.map(message => message.content), ["A &amp; B cancelled the action &lt;Ritual&gt;."]);
 });
@@ -136,6 +140,7 @@ test("nonowners, defeated combatants and combatants in other encounters cannot b
   game.combat = { combatants: [] };
   assert.equal(await beginComplexAction(actor, { name: "Ritual", duration: 16 }), false);
   game.combat = combat;
+  game.user.isGM = true;
   assert.equal(await beginComplexAction(actor, { name: "Ritual", duration: 16 }), true);
 });
 
@@ -154,12 +159,23 @@ test("stored progress survives reload and note edits, and blocks waiting", async
 
 test("legacy combatants and malformed action data remain readable", () => {
   const { actor } = fixture();
-  for (const action of [undefined, {}, { name: "Ritual", duration: 12, spent: 8 },
+  for (const action of [undefined, {}, { name: "Ritual", duration: 12.5, spent: 8 },
     { name: "Ritual", duration: 32, spent: -8 }, { name: "Ritual", duration: 32, spent: 32 }]) {
     actor.data = JSON.stringify({ ticks: 5, complexAction: action });
     assert.equal(getCombatantData(actor).ticks, 5);
     assert.equal(getCombatantData(actor).complexAction, null);
   }
+});
+
+test("a ten tick action schedules eight followed by the two tick remainder",async()=>{
+  const{actor,other,combat}=fixture();await beginComplexAction(actor,{name:"Restintervall",duration:10});assert.equal(getCombatantData(actor).ticks,8);
+  await setTicks(other,8);await normalizeTicks(combat);assert.equal(getCombatantData(actor).ticks,0);await advanceComplexAction(actor);assert.equal(getCombatantData(actor).ticks,2);assert.equal(getCombatantData(actor).complexAction,null);
+});
+
+test("complex continuation is refused if a reaction arrives before the authoritative operation",async()=>{
+  const{actor}=fixture();await beginComplexAction(actor,{name:"Ritual",duration:24});await setTicks(actor,0);
+  actor.getFlag=(scope,key)=>key==="pendingTicks"?{reaction:{ticks:4,actionId:"parry"}}:key==="data"?actor.data:undefined;
+  assert.equal(await advanceComplexAction(actor),false);assert.equal(getCombatantData(actor).complexAction.spent,8);
 });
 
 test("dialog has attribute-free outer content and cancellation makes no changes", async () => {
@@ -178,7 +194,7 @@ test("dialog has attribute-free outer content and cancellation makes no changes"
 
 test("invalid input or changing selection while the dialog is open does not modify ticks", async () => {
   const { actor, warnings } = fixture();
-  for (const result of [{ name: "", duration: 16 }, { name: "Ritual", duration: 9 }]) {
+  for (const result of [{ name: "", duration: 16 }, { name: "Ritual", duration: 9.5 }]) {
     foundryStub(async () => result);
     assert.equal(await promptComplexAction(), false);
   }

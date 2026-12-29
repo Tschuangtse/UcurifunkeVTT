@@ -72,7 +72,7 @@ export function convertNpc(source) {
     const bonus = !ranged && step > 0 ? Math.max(0, Math.trunc((strength - threshold) / step)) : 0;
     return { name: row.Name, type: "weapon", system: { sourceId: "nsc:weapon:" + row.Name + ":" + index,
       group: row.Kind, carried: true, useAttackTicks: true, quantity: 1, weight: num(row.Weight), description: row.Notes ?? "",
-      damage: row.Damage + (bonus ? " + " + bonus : ""), reach: row.Reach ?? "", speed: Math.max(0, num(row.AttackTicks)),
+      damage: row.Damage + (bonus ? " + " + bonus : ""), reach: row.Reach ?? "", speed: ranged && !(num(row.AttackTicks) > 0) ? 4 : Math.max(0, num(row.AttackTicks)),
       reload: ranged ? Math.max(0, num(row.ReloadTicks)) : null, mobilityTolerance: Math.max(0, num(row.MobilityTolerance)),
       technique: technique?.name ?? "", attackBreakdown, parryBreakdown, attack: sum(attackBreakdown), parry: sum(parryBreakdown) } };
   });

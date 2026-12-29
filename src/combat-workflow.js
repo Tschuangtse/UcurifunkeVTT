@@ -37,7 +37,7 @@ export function selectedAttackTarget(actor, check) {
 }
 
 export function linkAttack(actor, check, target, damage, bookedTicks) {
-  const exchange = ["AT", "FK"].includes(check.mode) && { type: "attack", mode: check.mode, ...(target ? { target: target.uuid } : {}), attacker: actor.uuid, damage: damage || "" };
+  const exchange = ["AT", "FK"].includes(check.mode) && { type: "attack", mode: check.mode, ...(check.actionId ? {action:check.actionId}:{}), ...(target ? { target: target.uuid } : {}), attacker: actor.uuid, damage: damage || "" };
   return { ...check, bookedTicks, ...(target ? { targetName: target.name } : {}), ...(exchange ? { exchange } : {}) };
 }
 
@@ -67,19 +67,20 @@ function canRespond(message) {
   const token = target?.actor && !target.hidden ? target : null;
   const responses = game.messages.filter(other => !other.blind && !other.whisper.length && exchangeData(other)?.attack === message.id).map(exchangeData);
   const defense = responses.find(response => response.type === "defense");
+  const intervened = responses.some(response => response.type === "intervention" && response.success);
   const damage = responses.some(response => response.type === "damage");
   const attacker = foundry.utils.fromUuidSync(attack.attacker);
-  return { attack, token, defender: token && effectiveActor(token.actor, token), attacker, defense, damage,
+  return { attack, token, defender: token && effectiveActor(token.actor, token), attacker, defense, intervened, damage,
     canDefend: Boolean(token && !message.blind && !message.whisper.length) };
 }
 
 function allowed(state, action) {
   if (!state) return false;
-  if (action === "dodge") return state.canDefend && !state.damage && !state.defense && state.attack.mode === "AT" && Number.isInteger(state.attack.quality)
+  if (action === "dodge") return state.attack.action !== "approach" && state.canDefend && !state.damage && !state.defense && state.attack.mode === "AT" && Number.isInteger(state.attack.quality)
     && Boolean(dodgeCheck(state.defender)) && Boolean(reactionCombatant(state.token))
     && (game.user.isGM || state.defender.isOwner);
   if (action === "parry" || action === "skip") return state.canDefend && !state.damage && !state.defense && (game.user.isGM || state.defender.isOwner);
-  return action === "damage" && !state.defense?.success && !state.damage
+  return action === "damage" && state.attack.action !== "approach" && !state.defense?.success && !state.intervened && !state.damage
     && (game.user.isGM || state.attacker?.isOwner);
 }
 
@@ -172,28 +173,45 @@ async function respond(message, action) {
   if (!checks.length) throw new Error("Für diesen Charakter ist keine Parade hinterlegt.");
   const choices = checks.map((check, index) => `<option value="${index}">${escapeHtml(check.weapon ?? check.technique ?? check.attackName)}
     · ${check.ticks ?? 4} Ticks</option>`).join("");
-  const selection = getSelection(game, canvas);
-  const canBook = selection.token?.document?.uuid === token.uuid;
+  const combatant = reactionCombatant(token);
+  const canBook = Boolean(combatant);
   const options = await prepareRoll({ ...checks[0], name: "Parade gegen Angriff auf " + token.name },
     `<div class="form-group"><label for="ucurifunke-parry">Waffe oder Kampftechnik</label>
       <select id="ucurifunke-parry" name="parry">${choices}</select></div>
-      ${canBook ? '<label><input type="checkbox" name="bookParry" checked> Tickkosten im laufenden Kampf buchen</label>' : ""}`, { allowBlind: false, actor: defender });
+      <div class="form-group"><label>Ticks</label><input type="number" name="parryTicks" value="${checks[0].ticks ?? 4}" min="0" max="32" step="1" required></div>
+      <label><input type="checkbox" name="defensiveManeuver"> Defensives Manöver?</label>
+      ${canBook ? '<label><input type="checkbox" name="bookParry" checked> Tickkosten im laufenden Kampf buchen</label>' : ""}`, {
+        allowBlind: false, actor: defender,
+        bindFields: root => {
+          const select = root.querySelector('[name="parry"]'), ticks = root.querySelector('[name="parryTicks"]'), maneuver = root.querySelector('[name="defensiveManeuver"]');
+          let automatic = false;
+          const adjust = () => {
+            if (maneuver.checked && Number(ticks.value) === 4) { ticks.value = "8"; automatic = true; }
+            else if (!maneuver.checked && automatic) { if (Number(ticks.value) === 8) ticks.value = "4"; automatic = false; }
+          };
+          ticks.addEventListener("input", () => { automatic = false; });
+          maneuver.addEventListener("change", adjust);
+          select.addEventListener("change", () => { ticks.value = String(checks[Number(select.value)]?.ticks ?? 4); automatic = false; adjust(); });
+        }
+      });
   if (!options) return;
   ensure(message, action);
   const check = checks[Number(options.fields.parry)];
   if (!check) throw new Error("Bitte eine Parade auswählen.");
-  const adjusted = applyConditionEffects(defender, check, options.conditionSituation);
+  const maneuver = [true, 1, "1", "true", "on"].includes(options.fields.defensiveManeuver);
+  const adjusted = applyConditionEffects(defender, { ...check, maneuver }, options.conditionSituation);
   const book = canBook && [true, 1, "1", "true", "on"].includes(options.fields.bookParry);
-  const ticks = check.ticks ?? 4;
-  if (book && (ticks < 0 || ticks > 32)) throw new Error("Ungültige Tickkosten für diese Parade.");
-  if (book) assertSameSelection(selection, getSelection(game, canvas));
+  const ticks = Number(options.fields.parryTicks);
+  if (!Number.isInteger(ticks) || ticks < 0 || ticks > 32) throw new Error("Ungültige Tickkosten für diese Parade.");
+  let booked;
+  if (book) {
+    if (reactionCombatant(token) !== combatant) throw new Error("Der Kampfteilnehmer wurde inzwischen geändert.");
+    booked = await queueActionTicks(combatant, ticks, {actionId: maneuver ? "parry-maneuver" : "parry"});
+  }
   const response = await postRoll(defender, { ...adjusted, targetName: token.name, opposedQuality: attack.quality,
+    ...(book ? { bookedTicks: booked, _uqActionBooked: true } : {}),
     exchange: { type: "defense", attack: message.id } },
     { ...options, mode: "public" });
-  if (book && response) {
-    const booked = await addActionTicks(selection, ticks, { game, canvas, actionId:"parry" });
-    await response.update({ content: response.content.replace("</footer>", `</footer><p>Gebuchte Ticks: <strong>${booked}</strong></p>`) });
-  }
   return response;
 }
 
@@ -205,12 +223,13 @@ function addActions(message, html) {
   if (!state) return;
   const choices = [["parry", "Parade würfeln"], ["dodge", "Ausweichen"], ["skip", "Auf Abwehr verzichten"], ["damage", "Schaden würfeln"]]
     .filter(([action]) => allowed(state, action));
-  if (!choices.length && !state.defense) return;
+  if (!choices.length && !state.defense && !state.intervened) return;
   const group = document.createElement("div");
   group.className = "ucurifunke-exchange";
-  if (state.defense) {
+  if (state.defense || state.intervened) {
     const status = document.createElement("p");
-    status.textContent = state.damage ? "Schaden abgewickelt." : state.defense.success ? "Angriff abgewehrt." : "Treffer.";
+    status.textContent = state.damage ? "Schaden abgewickelt." : state.defense?.success || state.intervened ? "Angriff abgewehrt."
+      : state.attack.action === "approach" ? "Annähern gelungen: ein Feld näher gehen." : "Treffer.";
     group.append(status);
   }
   for (const [action, label] of choices) {

@@ -4,6 +4,8 @@ import { actionTickCost } from "../effect-values.js";
 import { t } from "./i18n.js";
 import { getTimelineApp } from "./state.js";
 import { normalizeComplexAction } from "./complexActionData.js";
+import { isConcealed, isDefeated, actionRuleError } from "../combat-rules.js";
+import { ACTIONS, LEGACY_ACTIONS } from "../actions/actions.js";
 
 const MODULE_ID = "ucurifunke";
 
@@ -109,10 +111,12 @@ export function getCombatantInfo(combatant) {
     combatant,
     name: combatant.name ?? combatant.actor?.name ?? t("combatant"),
     isEvent: false,
+    isHidden: isConcealed(combatant),
+    isConcealed: isConcealed(combatant),
     ticks: data.ticks,
-    canWait: !data.complexAction && userCanWait(combatant) && data.ticks === 0,
+    canWait: !isConcealed(combatant) && !data.complexAction && userCanWait(combatant) && data.ticks === 0,
     complexAction: data.complexAction,
-    isWaiting: data.isWaiting,
+    isWaiting: data.isWaiting || isConcealed(combatant),
     notes: data.notes,
     ffwd: data.ffwd
   };
@@ -196,8 +200,7 @@ export function getCombatantAndEventsList({ combat = viewedCombat(), forDisplay 
 
   const result = [];
   for (const combatant of combatants) {
-    const tokenHidden = combatant.token?.hidden ?? false;
-    if (!combatant.hidden && !tokenHidden && !combatant.isDefeated) {
+    if (!isDefeated(combatant) && (!forDisplay || game.user?.isGM || !isConcealed(combatant))) {
       result.push(getCombatantInfo(combatant));
     }
   }
@@ -215,33 +218,50 @@ export function getCombatantAndEventsList({ combat = viewedCombat(), forDisplay 
 // The active GM serializes additive bookings and timeline advancement per encounter.
 const normalizationQueues = new WeakMap();
 
-export function normalizeTicks(combat = viewedCombat()) {
+export function queueCombatMutation(combat, mutation = () => {}) {
   if (!combat?.started || !isNormalizationAuthority()) return Promise.resolve();
   const previous = normalizationQueues.get(combat) ?? Promise.resolve();
   const next = previous.catch(() => {}).then(async () => {
     if (!combat.started || !isNormalizationAuthority()) return;
     for (const combatant of combat.combatants) {
       const pending = combatant.getFlag(MODULE_ID, "pendingTicks") ?? {};
-      const requests = Object.entries(pending).filter(([id, ticks]) =>
-        /^[a-zA-Z0-9]+$/.test(id) && Number.isInteger(ticks) && ticks > 0 && ticks <= 1000000);
+      const requests = Object.entries(pending).filter(([id, request]) => {
+        const ticks = typeof request === "object" ? request?.ticks : request;
+        return /^[a-zA-Z0-9]+$/.test(id) && Number.isInteger(ticks) && ticks >= 0 && ticks <= 1000000;
+      });
       if (!requests.length) continue;
       const data = getCombatantData(combatant);
-      data.ticks += requests.reduce((sum, [, ticks]) => sum + ticks, 0);
+      const errors = {};
+      for (const [id, request] of requests) {
+        const action = typeof request === "object" && (ACTIONS.get(request.actionId) ?? LEGACY_ACTIONS.get(request.actionId));
+        // Already accepted requests in this batch must affect the next check.
+        const shadow = { parent: combatant.parent, actor: combatant.actor, hidden: combatant.hidden,
+          token: combatant.token, isDefeated: combatant.isDefeated,
+          getFlag: (_scope, key) => key === "pendingTicks" ? {} : data };
+        const error = typeof request === "object" && !action ? "Unbekannte Kampfhandlung." : action && actionRuleError(shadow, action);
+        if (error) errors[`flags.ucurifunke.tickErrors.${id}`] = error;
+        else data.ticks += typeof request === "object" ? request.ticks : request;
+      }
       if (data.ticks > 0) data.isWaiting = false;
       const update = Object.fromEntries(requests.map(([id]) => [`flags.ucurifunke.pendingTicks.${id}`, new foundry.data.operators.ForcedDeletion()]));
       update["flags.ucurifunke.data"] = JSON.stringify(data);
+      Object.assign(update, errors);
       await combatant.update(update, { tickCombatNormalization: true });
     }
+    const result = await mutation();
     await normalizeCombat(combat);
+    return result;
   });
   normalizationQueues.set(combat, next);
   return next;
 }
 
+export function normalizeTicks(combat = viewedCombat()) { return queueCombatMutation(combat); }
+
 export async function queueActionTicks(combatant, ticks, {actionId} = {}) {
   ticks = actionTickCost(ticks, combatant.token, actionId);
   if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks > 1000000) throw new Error("Ungültige Tickkosten durch Effekte.");
-  if (!ticks) return 0;
+  if (!ticks && !actionId) return 0;
   if (!game.users?.activeGM && !game.user?.isGM) {
     throw new Error("Für Tickbuchungen muss eine Spielleitung verbunden sein.");
   }
@@ -249,11 +269,18 @@ export async function queueActionTicks(combatant, ticks, {actionId} = {}) {
   // The player persists a delta under a unique key, so concurrent clients never
   // replace each other's requests or write an outdated combatant tick total.
   const id = foundry.utils.randomID();
-  await combatant.update({ [`flags.ucurifunke.pendingTicks.${id}`]: ticks });
+  await combatant.update({ [`flags.ucurifunke.pendingTicks.${id}`]: actionId ? { ticks, actionId } : ticks });
   if (isNormalizationAuthority()) await normalizeTicks(combat);
   // Requests remain persisted if the authority disconnects while processing.
   for (let attempt = 0; attempt < 100; attempt++) {
-    if (combatant.getFlag(MODULE_ID, "pendingTicks")?.[id] === undefined) return ticks;
+    if (combatant.getFlag(MODULE_ID, "pendingTicks")?.[id] === undefined) {
+      const error = combatant.getFlag(MODULE_ID, "tickErrors")?.[id];
+      if (error) {
+        await combatant.update({ [`flags.ucurifunke.tickErrors.${id}`]: new foundry.data.operators.ForcedDeletion() });
+        throw new Error(error);
+      }
+      return ticks;
+    }
     if (!combat.started || !combat.combatants.has(combatant.id)) break;
     await new Promise(resolve => setTimeout(resolve, 150));
   }

@@ -19,7 +19,8 @@ export function postDiceMessage(content, rolls, { actor, speaker, mode, hiddenSu
     if (exchange.attack) {
       // Competing responders must create the same document for a given step.
       const prefix = exchange.type === "defense" ? "DF" : "DM";
-      data._id = prefix + exchange.attack.slice(0, 14);
+      data._id = exchange.type === "intervention" ? "IN" + exchange.attack.slice(0,9) + exchange.responder.slice(0,5)
+        : prefix + exchange.attack.slice(0, 14);
       return ChatMessage.create(data, { keepId: true });
     }
   }

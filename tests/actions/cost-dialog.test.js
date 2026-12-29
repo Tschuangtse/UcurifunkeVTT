@@ -44,6 +44,25 @@ test("every variable action supplies an attribute-free outer div to DialogV2", a
   assert.equal(inputs.length, 7);
 });
 
+test("the defensive maneuver checkbox defaults off and only replaces four ticks",async t=>{
+  const previous={document:globalThis.document,foundry:globalThis.foundry};t.after(()=>Object.assign(globalThis,previous));
+  globalThis.document={createElement:tag=>new Element(tag)};
+  const items=[{id:"sword",name:"Schwert",type:"weapon",system:{group:"Nahkampf",carried:true,parry:12,parryTicks:4,speed:8}}];
+  globalThis.foundry={applications:{api:{DialogV2:{prompt:async config=>{
+    const listeners=new Map(),maneuver={checked:false,addEventListener:(event,fn)=>listeners.set('maneuver:'+event,fn)};
+    const field={value:'',dataset:{},addEventListener:(event,fn)=>{const a=listeners.get(event)??[];a.push(fn);listeners.set(event,a);},reportValidity:()=>true};
+    const select={value:'',focus(){},addEventListener(){}},reset={addEventListener(){}};
+    config.render(null,{element:{querySelector:s=>s.startsWith('select')?select:s==='[name="defensiveManeuver"]'?maneuver:s==='[data-reset-ticks]'?reset:s==='[data-effect-tick-preview]'?null:field}});
+    assert.equal(field.value,'4');assert.equal(maneuver.checked,false);
+    maneuver.checked=true;listeners.get('maneuver:change')();assert.equal(field.value,'8');
+    let result=config.ok.callback(null,{form:{elements:{namedItem:n=>n==='weapon'?select:n==='defensiveManeuver'?maneuver:field}}});assert.equal(result.autoManeuver,true);
+    maneuver.checked=false;listeners.get('maneuver:change')();assert.equal(field.value,'4');
+    field.value='6';for(const fn of listeners.get('input'))fn();maneuver.checked=true;listeners.get('maneuver:change')();assert.equal(field.value,'6');
+    result=config.ok.callback(null,{form:{elements:{namedItem:n=>n==='weapon'?select:n==='defensiveManeuver'?maneuver:field}}});assert.equal(result.autoManeuver,false);assert.equal(result.maneuver,true);return result;
+  }}}}};
+  const result=await requestCost(ACTIONS.get('parry'),{combatant:{name:'Lene',actor:{items}},token:{}});assert.equal(result.ticks,6);
+});
+
 test("weapon changes and submission read the recreated DialogV2 form", async t => {
   const previousDocument = globalThis.document;
   const previousFoundry = globalThis.foundry;
@@ -52,7 +71,7 @@ test("weapon changes and submission read the recreated DialogV2 form", async t =
   globalThis.foundry = { applications: { api: { DialogV2: { prompt: async config => {
     let change;
     const select = { value: "", addEventListener: (_event, callback) => { change = callback; }, focus() {} };
-    const field = { value: "", readOnly: false, reportValidity: () => true, addEventListener() {} };
+    const field = { value: "", dataset: {}, readOnly: false, reportValidity: () => true, addEventListener() {} };
     config.render(null, { element: { querySelector: selector => selector.startsWith("select") ? select : field } });
     assert.equal(select.value, "unarmed");
     assert.equal(field.value, "8");
@@ -89,9 +108,9 @@ test("last weapon preference is persisted per user, actor and action, with safe 
   const seen = [];
   globalThis.foundry = { applications: { api: { DialogV2: { prompt: async config => {
     const select = { value: "", addEventListener() {}, focus() {} };
-    const field = { value: "", addEventListener() {}, reportValidity: () => true };
+    const field = { value: "", dataset: {}, addEventListener() {}, reportValidity: () => true };
     const reset = { addEventListener() {} };
-    config.render(null, { element: { querySelector: selector => selector.startsWith("select") ? select : selector === "[data-reset-ticks]" ? reset : selector === "[data-effect-tick-preview]" ? null : field } });
+    config.render(null, { element: { querySelector: selector => selector.startsWith("select") ? select : selector === "[data-reset-ticks]" ? reset : ["[data-effect-tick-preview]", '[name="defensiveManeuver"]'].includes(selector) ? null : field } });
     seen.push(select.value);
     if (cancelled) return null;
     select.value = choose;
