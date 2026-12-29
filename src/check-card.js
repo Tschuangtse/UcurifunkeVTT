@@ -84,10 +84,13 @@ export function renderCheckCard(check, dice, modifiers, result, confirmation) {
       : `Fertigkeitsprobe: <strong>${escapeHtml(check.name)}</strong>`;
   const { summary, detail } = combat ? renderCombat(check, dice, modifiers, confirmation)
     : check.kind === "attribute" ? renderAttribute(check, dice, net) : renderSkill(check, dice, net);
-  const outcome = result.critical ? "Kritischer Erfolg" : result.fumble ? "Patzer" : result.success ? "Gelungen" : "Misslungen";
+  const outcome = check.resultLabel??(result.critical ? "Kritischer Erfolg" : result.fumble ? "Patzer" : result.success ? "Gelungen" : "Misslungen");
   return `<article class="ucurifunke-check-card">
     <header>${title}</header>
     <div class="ucurifunke-card-summary">${summary}</div>
+    ${check.combatProfile?.names?.length?`<p><strong>Manöver:</strong> ${check.combatProfile.names.map(escapeHtml).join(', ')}</p>`:''}
+    ${check.exchange?.type==='attack'&&!result.success?'<p><strong>Der Angriff verfehlte.</strong></p>':''}
+    ${check.misfire?`<p><strong>${escapeHtml(check.misfire)}</strong></p>`:''}
     ${!combat && check.effectModifiers?.length?`<div>Effekte: ${check.effectModifiers.map(row=>escapeHtml(row.name)+" "+signed(row.value)).join(" · ")}</div>`:""}
     ${combat ? "" : `<div>Erschwernis: <strong>${modifiers.penalty}</strong> · Erleichterung: <strong>${modifiers.bonus}</strong> · Netto: <strong>${signed(net)}</strong></div>`}
     ${!combat && check.conditionPenalties?.length ? `<div>Zustandsabzüge: ${check.conditionPenalties

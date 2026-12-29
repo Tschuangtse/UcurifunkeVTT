@@ -13,7 +13,7 @@ export function assertCheckTurn(actor, check) {
   const c = actorCombatant(actor);
   if (!c?.parent?.started) return;
   const kind = (check.reactive ?? check.mode === "PA") ? "reaction" : "action";
-  const error = actionRuleError(c, { kind });
+  const error = actionRuleError(c, { kind,id:check.actionId??(check.mode==='PA'?'parry':undefined) });
   if (error) throw new Error(error);
 }
 export function applyReactionPenalty(actor, check) {
@@ -21,7 +21,8 @@ export function applyReactionPenalty(actor, check) {
   const combatant = actorCombatant(actor);
   const state = tickState(combatant);
   const ticks = check.reactionTicks ?? state.ticks + state.pending;
-  const value = reactionPenalty(ticks);
+  const opportunity=check.actionId==='opportunity';
+  const value = opportunity?Math.max(0,ticks):reactionPenalty(ticks);
   return { ...check, _uqReaction: true, value: check.value - value,
-    penalties: [...check.penalties ?? [], ...(value ? [["Reaktion bei " + ticks + " Ticks", value]] : [])] };
+    penalties: [...check.penalties ?? [], ...(value ? [[(opportunity?'Gelegenheitsangriff bei ':'Reaktion bei ') + ticks + " Ticks", value]] : [])] };
 }

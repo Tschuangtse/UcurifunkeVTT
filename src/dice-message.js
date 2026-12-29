@@ -15,7 +15,10 @@ export function postDiceMessage(content, rolls, { actor, speaker, mode, hiddenSu
     data.flags = { ucurifunke: { hiddenCheck: { characterName, subject: hiddenSubject } } };
   }
   if (exchange && !data.blind && !data.whisper?.length) {
-    data.flags = { ucurifunke: { exchange } };
+    data.flags = { ucurifunke: { exchange:{...(globalThis.game?.user?.id?{initiator:game.user.id}:{}),...exchange} } };
+    if(exchange.counterOf){data._id='CT'+exchange.counterOf.slice(0,14);return ChatMessage.create(data,{keepId:true});}
+    if(exchange.escapeId){data._id=(exchange.escapeRole==='source'?'ES':'ET')+exchange.escapeId.slice(0,14);return ChatMessage.create(data,{keepId:true});}
+    if(exchange.escapeDamageOf){data._id='ED'+exchange.escapeDamageOf.slice(0,14);return ChatMessage.create(data,{keepId:true});}
     if (exchange.attack) {
       // Competing responders must create the same document for a given step.
       const prefix = exchange.type === "defense" ? "DF" : "DM";

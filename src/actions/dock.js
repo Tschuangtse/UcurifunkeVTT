@@ -1,3 +1,4 @@
+import { combatWeapon } from '../unarmed.js';
 import { ACTIONS, CATEGORIES, parseCost } from "./actions.js";
 import { MODULE_ID, SETTINGS_SCOPE, OWNERSHIP_ERROR, getSelection, addActionTicks, assertSameSelection } from "./combat.js";
 import { requestCost, saveTickOverride } from "./cost-dialog.js";
@@ -13,6 +14,9 @@ import { viewedCombat } from "../combat-scene.js";
 import { actionRuleError } from "../combat-rules.js";
 import { physicalProbe, physicalFields, readPhysical, sizeDifference } from "../action-probes.js";
 import { actionDockAlwaysVisible } from "../gui-preferences.js";
+import { requireAttackTargets } from '../combat-targeting.js';
+import { attackTicks, postAttackSequence } from '../combat-attack.js';
+import { applyCombatOptions } from '../combat-options.js';
 
 export class ActionDock {
   constructor({ getGame = () => game, getCanvas = () => globalThis.canvas, notify = message => ui.notifications.warn(message),
@@ -146,6 +150,9 @@ export class ActionDock {
       const weaponAction = ["melee", "opportunity", "ranged", "parry", "approach", "retreat", "intervene"].includes(id);
       const actor = selection.combatant.actor;
       assertPostureAction(actor, id);
+      const attackAction=['melee','ranged','opportunity'].includes(id);
+      const targetChoice=attackAction?await requireAttackTargets(actor):null;
+      if(attackAction&&!targetChoice)return;
       if (id === "stance") {
         if (!actor?.isOwner) throw new Error(OWNERSHIP_ERROR);
         const focus = await this.focusPrompt(actor, selection.token.name);
@@ -163,13 +170,15 @@ export class ActionDock {
         ? await this.costPrompt(action, selection) : action.ticks;
       if (cost === null || cost === undefined) return;
       const mode = id === "ranged" ? "FK" : ["parry", "retreat", "intervene"].includes(id) ? "PA" : "AT";
-      const weapon = weaponAction && cost.weaponId ? actor.items.get(cost.weaponId) : null;
+      const weapon = weaponAction && cost.weaponId ? combatWeapon(actor,cost.weaponId) : null;
       let check = id === "dodge" && actor ? dodgeCheck(actor, { ticks: getCombatantInfo(selection.combatant).ticks })
         : id === "retreat" && cost.weaponId === "dodge" ? dodgeCheck(actor)
         : id === "ram" ? physicalProbe(actor) : weapon ? weaponCheck(actor, weapon, mode) : null;
+      if (attackAction&&!check) throw new Error("Bitte eine passende Waffe oder Unbewaffnet wählen.");
       if (["approach", "retreat", "intervene"].includes(id) && !check) throw new Error("Bitte eine passende Waffe oder Ausweichen wählen.");
       if (id === "intervene") check = { kind: "combat", mode: "PA", name: "Dazwischengehen", value: Math.round(check.value / 2), attackName: "Halbierter Paradewert" };
-      if (check) check = { ...check, reactive: action.kind === "reaction",
+      if (check) check = { ...check, ticks:parseCost(cost.ticks??cost), reactive: action.kind === "reaction",
+        ...(attackAction?{actionId:id,targetUuids:targetChoice.targets.map(t=>t.uuid),multipleTargets:targetChoice.multiple}:{}),
         ...(cost.maneuver ? { maneuver: true } : {}) };
       if (id === "dodge" && !check) throw new Error("Für diesen Akteur ist kein Ausweichwert hinterlegt.");
       const target = check && selectedAttackTarget(actor, ["retreat", "ram", "intervene"].includes(id) ? {mode:"AT"} : check);
@@ -197,11 +206,16 @@ export class ActionDock {
         if (!Number.isSafeInteger(quality)) throw new Error("Bitte eine ganze Angriffsqualität eingeben.");
         check = { ...check, opposedQuality: quality };
       }
-      const adjusted = check && applyConditionEffects(actor, check, modifiers.conditionSituation);
+      if(attackAction&&!check)throw Error('Bitte eine Waffe mit gültigem Angriffswert wählen.');
+      if(attackAction&&(!modifiers.combat?.targetUuids.length||!modifiers.combat.multiple&&modifiers.combat.targetUuids.length!==1))throw Error('Bitte genau ein Ziel oder einen Angriff gegen mehrere Ziele wählen.');
+      if(check?.reactive)check={...check,reactionTicks:getCombatantInfo(selection.combatant).ticks};
+      const adjusted = check && applyConditionEffects(actor, applyCombatOptions(actor,check,modifiers.combat,{target:targetDocument}), modifiers.conditionSituation);
       if (intervention && game.messages.some(m => { const e=m.getFlag("ucurifunke","exchange"); return e?.type==="intervention"&&e.attack===intervention.id&&e.responder===selection.token.id; })) throw new Error("Dieser Akteur hat auf diesen Angriff bereits mit Dazwischengehen reagiert.");
-      const ticks = parseCost(cost.ticks ?? cost);
-      const booked = await this.applyTicks(selection, ticks, { game: this.getGame(), canvas: this.getCanvas(), actionId: cost.maneuver ? "parry-maneuver" : id });
-      if (!cost.autoManeuver) await saveTickOverride(actor, id, cost.weaponId, ticks, cost.importedTicks);
+      const baseTicks = parseCost(cost.ticks ?? cost);
+      const ticks = attackTicks(actor,check,modifiers??{},baseTicks);
+      const booked = await this.applyTicks(selection, ticks, { game: this.getGame(), canvas: this.getCanvas(), actionId: cost.maneuver ? "parry-maneuver" : id,modified:true,fixed:modifiers?.combat?.selected.some(m=>m.id==='hurtig') });
+      if (!cost.autoManeuver) await saveTickOverride(actor, id, cost.weaponId, baseTicks, cost.importedTicks);
+      if(attackAction){await postAttackSequence(actor,check,modifiers,{targets:targetChoice.targets,weapon,bookedTicks:booked??ticks,booked:true});this.collapse();return;}
       if (adjusted) {
         const prepared = { ...adjusted, _uqActionBooked: true };
         const linked = id === "ram" ? { ...prepared, exchange: { type: "ram", mode:"RAM", target: target.uuid, attacker: actor.uuid }, bookedTicks: booked ?? ticks }

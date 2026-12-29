@@ -2,6 +2,7 @@ import { weaponDamage } from "./weapon-damage.js";
 import { applyCheckEffects } from "./effect-values.js";
 import { postRoll, prepareRoll } from "./checks.js";
 import { linkAttack, selectedAttackTarget } from "./combat-workflow.js";
+import { postAttackSequence } from './combat-attack.js';
 import { applyCombatPosture } from "./combat-posture.js";
 
 const COMMAND = /^\/(attributecheck|skillcheck|at|pa|fk)(?=\s|$)\s*([^\r\n]*)$/i;
@@ -61,7 +62,10 @@ export function registerCheckCommands(commands) {
           check = linkAttack(actor, check, target, weaponDamage(actor, weapon), 0);
         }
         const modifiers = await prepareRoll(check, "", { actor });
-        if (modifiers) await postRoll(actor || null, check, modifiers, chatData.speaker);
+        if (modifiers) {
+          if(actor?.isOwner&&check.kind==='combat'&&['AT','FK'].includes(check.mode))await postAttackSequence(actor,check,modifiers,{targets:target?[target]:[],weapon:actor.items.find(i=>i.type==='weapon'&&i.name===check.weapon),skipConditions:true});
+          else await postRoll(actor || null, check, modifiers, chatData.speaker);
+        }
         return false;
       }
     };

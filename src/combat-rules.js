@@ -21,7 +21,7 @@ export function tickState(combatant) {
   const pending = Object.values(combatant?.getFlag?.("ucurifunke", "pendingTicks") ?? {})
     .map(value => typeof value === "object" ? value?.ticks : value)
     .filter(value => Number.isSafeInteger(value) && value > 0).reduce((sum, value) => sum + value, 0);
-  return { ticks: Number(data?.ticks) || 0, pending, complexAction: data?.complexAction ?? null };
+  return { ticks: Number(data?.ticks) || 0, pending, complexAction: data?.complexAction ?? null,opportunityUsed:Boolean(data?.opportunityUsed) };
 }
 export function ownTurn(combatant, { allowComplex = false } = {}) {
   if (!combatant?.parent?.started || isDefeated(combatant) || isConcealed(combatant)) return false;
@@ -31,6 +31,12 @@ export function ownTurn(combatant, { allowComplex = false } = {}) {
 export function actionRuleError(combatant, action) {
   if (isDefeated(combatant)) return "Besiegte Akteure können keine Handlungen durchführen.";
   if (isConcealed(combatant)) return "Verborgene Akteure zuerst in die Zeitleiste einordnen.";
+  const effects=combatant?.token?.getFlag?.('ucurifunke','effects')??[];
+  const blocks=new Set(effects.flatMap(e=>e.blocks??[]));
+  if(blocks.has('all')&&action?.id!=='allow-hit')return 'Durch ein Manöver festgehalten. Zuerst Befreiung oder Loslassen wählen.';
+  if(blocks.has('defensive')&&['parry','parry-maneuver','dodge','intervene'].includes(action?.id))return 'Defensive Handlungen sind bis zum nächsten eigenen Zug nicht möglich.';
+  if(blocks.has('movement')&&['stand','crawl','step','run','pull-back'].includes(action?.id))return 'Bewegung ist durch ein Manöver verhindert.';
+  if(action?.id==='opportunity'&&tickState(combatant).opportunityUsed)return 'Nur ein Gelegenheitsangriff bis zum nächsten eigenen Zug möglich.';
   if (action?.kind === "action" && !ownTurn(combatant)) return tickState(combatant).complexAction
     ? "Zuerst die komplexe Handlung im eigenen Zug abschließen oder abbrechen."
     : "Aktionen sind nur im eigenen Zug bei 0 Ticks möglich.";

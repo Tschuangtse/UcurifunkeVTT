@@ -64,6 +64,7 @@ export function getCombatantData(combatant) {
 export async function setCombatantData(combatant, data) {
   if (!combatant) return;
   const normalized = {
+    ...data,
     ticks: asInteger(data?.ticks, 0),
     isWaiting: Boolean(data?.isWaiting),
     notes: String(data?.notes ?? ""),
@@ -240,7 +241,7 @@ export function queueCombatMutation(combat, mutation = () => {}) {
           getFlag: (_scope, key) => key === "pendingTicks" ? {} : data };
         const error = typeof request === "object" && !action ? "Unbekannte Kampfhandlung." : action && actionRuleError(shadow, action);
         if (error) errors[`flags.ucurifunke.tickErrors.${id}`] = error;
-        else data.ticks += typeof request === "object" ? request.ticks : request;
+        else {data.ticks += typeof request === "object" ? request.ticks : request;if(request.actionId)data.lastAction=request.actionId;if(request.actionId==='opportunity')data.opportunityUsed=true;}
       }
       if (data.ticks > 0) data.isWaiting = false;
       const update = Object.fromEntries(requests.map(([id]) => [`flags.ucurifunke.pendingTicks.${id}`, new foundry.data.operators.ForcedDeletion()]));
@@ -258,8 +259,8 @@ export function queueCombatMutation(combat, mutation = () => {}) {
 
 export function normalizeTicks(combat = viewedCombat()) { return queueCombatMutation(combat); }
 
-export async function queueActionTicks(combatant, ticks, {actionId} = {}) {
-  ticks = actionTickCost(ticks, combatant.token, actionId);
+export async function queueActionTicks(combatant, ticks, {actionId,fixed=false} = {}) {
+  ticks = fixed ? ticks : actionTickCost(ticks, combatant.token, actionId);
   if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks > 1000000) throw new Error("Ungültige Tickkosten durch Effekte.");
   if (!ticks && !actionId) return 0;
   if (!game.users?.activeGM && !game.user?.isGM) {
@@ -303,6 +304,7 @@ async function normalizeCombat(combat) {
     _id: item.id,
     "flags.ucurifunke.data": JSON.stringify({
       ...getCombatantData(item.combatant),
+      ...(asInteger(item.ticks,0)-normalization===0?{opportunityUsed:false}:{}),
       ticks: asInteger(item.ticks, 0) - normalization
     })
   }));

@@ -19,6 +19,8 @@ import { bindFocus, combatFocus } from "./combat-focus.js";
 import { applyCharacterPortrait, chooseCharacterFile, pedipalpusImportTarget, updatePedipalpusActor } from "./import-preview.js";
 import { applyConditionEffects, conditionEffects, conditionRows, conditionSummary, setConditionField, SUPPRESSIONS } from "./conditions.js";
 import { armorProtection, dodgeFieldsFor, dodgeOptions, linkAttack, selectedAttackTarget } from "./combat-workflow.js";
+import { requireAttackTargets } from './combat-targeting.js';
+import { postAttackSequence, attackTicks } from './combat-attack.js';
 import { planRetinue, retinueSource, syncRetinue } from "./retinue.js";
 import { addActionTicks, assertSameSelection, getSelection } from "./actions/combat.js";
 import { getCombatantInfo } from "./tick/data.js";
@@ -463,6 +465,10 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
     if (!check || !Number.isInteger(check.value)) return;
     target.disabled = true;
     try {
+      const attackRoll=check.kind==='combat'&&['AT','FK'].includes(check.mode);
+      const chosenTargets=attackRoll?await requireAttackTargets(actor):null;
+      if(attackRoll&&!chosenTargets)return;
+      if(chosenTargets)check={...check,targetUuids:chosenTargets.targets.map(t=>t.uuid),multipleTargets:chosenTargets.multiple};
       const attackTarget = selectedAttackTarget(actor, check);
       const damage = kind === "weapon" ? weaponDamage(actor, actor.items.get(item)) : "";
       const weaponAttack = kind === "weapon";
@@ -487,6 +493,7 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
         } : undefined;
       const modifier = await prepareRoll(check, fields, { actor: actor, preview });
       if (!modifier || !actor.isOwner) return;
+      if(attackRoll&&!modifier.combat?.multiple&&modifier.combat?.targetUuids?.length!==1)throw Error('Bitte genau ein Ziel oder einen Angriff gegen mehrere Ziele wählen.');
       let bookTicks = false;
       if (skill) {
         const updated = readTechniqueSettings(modifier.fields);
@@ -517,10 +524,13 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
         if (!situation) return;
         check = { ...dodgeCheck(actor, situation), ...(bookDodge ? { bookedTicks: 4 } : {}) };
       }
-      check = applyConditionEffects(actor, check, modifier.conditionSituation);
+      if(check.mode==='PA'&&canBookTicks)check={...check,reactionTicks:getCombatantInfo(selection.combatant).ticks};
+      const rawAttack=attackRoll?check:null;
+      if(!attackRoll)check = applyConditionEffects(actor, check, modifier.conditionSituation);
       let bookedTicks;
       if (bookDodge) check.bookedTicks = await addActionTicks(dodgeSelection, 4, { game, canvas, actionId:"dodge" });
-      if (bookTicks) bookedTicks = await addActionTicks(selection, check.ticks, { game, canvas, actionId:{AT:"melee",PA:"parry",FK:"ranged"}[check.mode] });
+      if (bookTicks) bookedTicks = await addActionTicks(selection, attackTicks(actor,check,modifier,check.ticks), { game, canvas, actionId:{AT:"melee",PA:"parry",FK:"ranged"}[check.mode],modified:true,fixed:modifier.combat?.selected.some(m=>m.id==='hurtig') });
+      if(attackRoll){await postAttackSequence(actor,rawAttack,modifier,{targets:chosenTargets.targets,weapon:kind==='weapon'?actor.items.get(item):null,damage,bookedTicks:bookTicks?bookedTicks:0,booked:bookTicks});return;}
       if (check.kind === "combat" && !check.title) check = linkAttack(actor, check, attackTarget, damage, bookTicks ? bookedTicks : attackTarget ? 0 : undefined);
       await postRoll(actor, { ...check, _uqActionBooked: bookTicks || bookDodge }, modifier);
     } catch (error) {

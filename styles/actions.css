@@ -69,6 +69,21 @@
 .uqca-cost-content .uqca-maneuver-field input { width: auto; }
 .uqca-tick-field { display: flex; align-items: center; gap: .55rem; }
 .uqca-tick-field button { width: auto; }
+.ucurifunke-modifier-dialog { max-height:72vh; overflow-y:auto; padding-right:8px; }
+.uq-combat-options details { margin:.6rem 0; border:1px solid currentColor; border-radius:4px; padding:.45rem; }
+.uq-combat-options summary { cursor:pointer; font-weight:bold; }
+.uq-maneuver-list { max-height:20rem; overflow-y:auto; }
+.uq-maneuver { padding:.35rem 0; border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent); }
+.uq-maneuver>label { display:flex; gap:.45rem; align-items:center; }
+.uq-maneuver>label input { flex:none; width:18px; height:18px; }
+.uq-maneuver [data-maneuver-fields] { padding:.3rem .6rem .3rem 1.5rem; }
+.uq-maneuver [data-maneuver-fields]>label { display:flex; gap:.6rem; align-items:center; }
+.uq-maneuver [data-maneuver-fields] input { width:110px; }
+.uq-combat-slider { display:grid; grid-template-columns:1fr 90px; gap:.25rem .8rem; margin:.5rem 0; }
+.uq-combat-slider>span { grid-column:1/-1; }
+.uq-maneuver-warning { border:2px solid currentColor; padding:.6rem; border-radius:4px; }
+.uq-dodge-values { border-bottom:1px solid currentColor; margin-bottom:.6rem; }
+.uq-maneuver-followups { margin-top:.5rem; }
 @media (max-width: 480px) {
   #ucurifunke-quick-combat-actions .uqca-actions { grid-template-columns: 1fr; }
   #ucurifunke-quick-combat-actions .uqca-tabs button { padding: 6px 3px; gap: 3px; font-size: 12px; }

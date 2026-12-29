@@ -1,10 +1,12 @@
+import { unarmedWeapon } from '../unarmed.js';
 import { actionTickCost } from "../effect-values.js";
 import { SYSTEM_DIALOG_CLASSES } from "../appearance.js";
 import { VARIABLE_COST, parseCost } from "./actions.js";
 import { effectiveTicks, tickOverridePatch, weaponTickFields } from "../weapon-ticks.js";
 
 export function weaponChoices(action, items = [], actor) {
-  return [...items].flatMap(item => {
+  const virtual=unarmedWeapon(actor);
+  return [...items,...(virtual?[virtual]:[])].flatMap(item => {
     if (item.type !== "weapon" || !item.system.carried) return [];
     const { group, attack, parry } = item.system;
     const melee = group !== "Fernkampf";
