@@ -1,16 +1,19 @@
-import { effectiveActor } from "./effect-values.js";
+import { effectiveActor, actionTickCost } from "./effect-values.js";
 import { SYSTEM_DIALOG_CLASSES } from "./appearance.js";
-import { addActionTicks, assertSameSelection, getSelection } from "./actions/combat.js";
 import { escapeHtml } from "./check-card.js";
 import { dodgeCheck, postRoll, prepareRoll, weaponCheck } from "./checks.js";
-import { getCombatantInfo, queueActionTicks } from "./tick/data.js";
+import { getCombatantInfo, getCombatantData, queueCombatMutation } from "./tick/data.js";
 import { applyConditionEffects } from "./conditions.js";
 import { postDiceMessage } from "./dice-message.js";
 import { techniqueCheck, techniqueSettings } from "./technique-check.js";
 import { viewedCombat, encounterSceneId } from "./combat-scene.js";
 import { combatPosture } from "./combat-posture.js";
+import { damageRecipients } from "./damage-rules.js";
+import { registerAutomation, requestAutomation, updateActorOnce } from "./automation-queue.js";
+import { actionRuleError } from "./combat-rules.js";
 
 const pending = new Set();
+const defenseDialogs = new Map();
 
 export const dodgeFields = `<div>
   <label><input type="checkbox" name="aware" required> Angriff wahrgenommen und nicht umzingelt</label>
@@ -37,7 +40,7 @@ export function selectedAttackTarget(actor, check) {
 }
 
 export function linkAttack(actor, check, target, damage, bookedTicks) {
-  const exchange = ["AT", "FK"].includes(check.mode) && { type: "attack", mode: check.mode, ...(check.actionId ? {action:check.actionId}:{}), ...(target ? { target: target.uuid } : {}), attacker: actor.uuid, damage: damage || "" };
+  const exchange = ["AT", "FK"].includes(check.mode) && { type: "attack", mode: check.mode, ...(check.actionId ? {action:check.actionId}:{}), ...(target ? { target: target.uuid, defenseDialog: true } : {}), attacker: actor.uuid, damage: damage || "" };
   return { ...check, bookedTicks, ...(target ? { targetName: target.name } : {}), ...(exchange ? { exchange } : {}) };
 }
 
@@ -60,7 +63,7 @@ function exchangeData(message) {
   return message.getFlag("ucurifunke", "exchange");
 }
 
-function canRespond(message) {
+export function canRespond(message) {
   const attack = exchangeData(message);
   if (attack?.type !== "attack" || !attack.success || !(attack.quality >= 0) || !message.isContentVisible || message.blind || message.whisper.length) return null;
   const target = attack.target && foundry.utils.fromUuidSync(attack.target);
@@ -71,17 +74,90 @@ function canRespond(message) {
   const damage = responses.some(response => response.type === "damage");
   const attacker = foundry.utils.fromUuidSync(attack.attacker);
   return { attack, token, defender: token && effectiveActor(token.actor, token), attacker, defense, intervened, damage,
+    claim: message.getFlag("ucurifunke", "defenseClaim"),
     canDefend: Boolean(token && !message.blind && !message.whisper.length) };
 }
 
-function allowed(state, action) {
+export function allowed(state, action) {
   if (!state) return false;
+  if (["parry", "dodge", "skip"].includes(action) && (state.intervened || state.claim && state.claim.user !== game.user.id)) return false;
   if (action === "dodge") return state.attack.action !== "approach" && state.canDefend && !state.damage && !state.defense && state.attack.mode === "AT" && Number.isInteger(state.attack.quality)
     && Boolean(dodgeCheck(state.defender)) && Boolean(reactionCombatant(state.token))
     && (game.user.isGM || state.defender.isOwner);
   if (action === "parry" || action === "skip") return state.canDefend && !state.damage && !state.defense && (game.user.isGM || state.defender.isOwner);
   return action === "damage" && state.attack.action !== "approach" && !state.defense?.success && !state.intervened && !state.damage
+    && (!state.canDefend || Boolean(state.defense))
     && (game.user.isGM || state.attacker?.isOwner);
+}
+
+const defenseRecipients = state => state?.token ? damageRecipients(state.token, game.users, game.users.activeGM) : [];
+const defenseOpen = state => Boolean(state?.canDefend && !state.defense && !state.damage && !state.intervened);
+const canOfferDefense = state => defenseOpen(state) && !state.claim && defenseRecipients(state).includes(game.user.id);
+function parryChecks(defender) {
+  return [
+    ...defender.items.filter(item => item.type === "weapon").map(item => weaponCheck(defender, item, "PA")),
+    ...defender.system.skills.filter(skill => skill.group === "Nahkampf").map(skill =>
+      techniqueCheck(defender, skill, "PA", techniqueSettings(defender, skill)))
+  ].filter(Boolean);
+}
+const mayClaimDefense = async ({ user, document }) => {
+  const attack = exchangeData(document);
+  const token = attack?.type === "attack" && foundry.utils.fromUuidSync(attack.target);
+  return Boolean(document.documentName === "ChatMessage" && !document.blind && !document.whisper.length
+    && token?.actor && (user.isGM || token.actor.testUserPermission(user, "OWNER")));
+};
+registerAutomation("claimDefense", async ({ document, user, id }) => {
+  const state = canRespond(document);
+  if (!defenseOpen(state) || state.claim) return false;
+  await document.setFlag("ucurifunke", "defenseClaim", { user: user.id, id });
+  return id;
+}, { canRequest: mayClaimDefense });
+registerAutomation("releaseDefense", async ({ document, payload, user }) => {
+  const claim = document.getFlag("ucurifunke", "defenseClaim");
+  if (claim?.user === user.id && claim.id === payload.id) await document.unsetFlag("ucurifunke", "defenseClaim");
+}, { canRequest: mayClaimDefense });
+registerAutomation("bookDefense", async request => {
+  const { document, payload, user } = request, state = canRespond(document);
+  if (!defenseOpen(state) || state.claim?.user !== user.id) throw new Error("Die Abwehr ist nicht mehr verfügbar.");
+  if (!["parry", "parry-maneuver", "dodge"].includes(payload.action) || !Number.isInteger(payload.ticks) || payload.ticks < 0 || payload.ticks > 32)
+    throw new Error("Ungültige Tickkosten für die Abwehr.");
+  const combatant = reactionCombatant(state.token);
+  if (!combatant) throw new Error("Kein laufender Kampf für den Verteidiger.");
+  const ticks = request.plan?.ticks ?? actionTickCost(payload.ticks, state.token, payload.action);
+  if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks > 1000000) throw new Error("Ungültige Tickkosten durch Effekte.");
+  if (!request.plan) await request.savePlan({ ticks });
+  await queueCombatMutation(combatant.parent, async () => {
+    const error = actionRuleError(combatant, { kind: "reaction" });
+    if (error) throw new Error(error);
+    const data = getCombatantData(combatant);
+    await updateActorOnce(combatant, "defense" + document.id, { "flags.ucurifunke.data": JSON.stringify({ ...data, ticks: data.ticks + ticks, isWaiting: false }) });
+  });
+  return ticks;
+}, { canRequest: mayClaimDefense });
+
+export async function offerDefense(message) {
+  const state = canRespond(message);
+  if (!canOfferDefense(state) || defenseDialogs.has(message.id)) return;
+  const entry = {}; defenseDialogs.set(message.id, entry);
+  try {
+    const choices = [["parry", "Parade würfeln", "shield-halved"], ["dodge", "Ausweichen", "person-running"], ["skip", "Auf Abwehr verzichten", "ban"]]
+      .filter(([action]) => allowed(state, action) && (action !== "parry" || parryChecks(state.defender).length));
+    const action = await foundry.applications.api.DialogV2.wait({
+      classes: [...SYSTEM_DIALOG_CLASSES, "uq-defense-choice"], window: { title: "Angriff auf " + state.token.name },
+      position: { width: 520 }, modal: false, rejectClose: false,
+      content: `<p><strong>${escapeHtml(state.attacker?.name ?? "Ein Angreifer")}</strong> greift <strong>${escapeHtml(state.token.name)}</strong> an.</p>
+        <p>Angriffsqualität: <strong>${state.attack.quality}</strong>. Wähle die Abwehr für <strong>${escapeHtml(state.token.name)}</strong>.</p>
+        <p class="hint">Schließen führt keine Handlung aus. Der Abwehrdialog lässt sich über den Hinweis auf der Angriffskarte erneut öffnen.</p>`,
+      buttons: choices.map(([action, label, icon]) => ({ action, label, icon: "fa-solid fa-" + icon, callback: () => action })),
+      render: (_event, dialog) => { entry.app = dialog; }
+    });
+    if (!action || !game.messages.has(message.id)) return;
+    const claim = await requestAutomation("claimDefense", message.uuid);
+    if (!claim) { ui.notifications.info("Dieser Angriff wird bereits abgewehrt oder ist schon abgewickelt."); return; }
+    try { await respond(message, action); }
+    finally { if (game.messages.has(message.id)) await requestAutomation("releaseDefense", message.uuid, { id: claim }); }
+  } catch (error) { ui.notifications.warn(error.message); }
+  finally { defenseDialogs.delete(message.id); refreshExchange(message); }
 }
 
 function reactionCombatant(token) {
@@ -117,12 +193,9 @@ async function respond(message, action) {
     const situation = dodgeOptions(options.fields, getCombatantInfo(combatant).ticks);
     if (!situation || reactionCombatant(token) !== combatant) return;
     const adjusted = applyConditionEffects(defender, dodgeCheck(defender, situation), options.conditionSituation);
-    const response = await postRoll(defender, { ...adjusted, opposedQuality: attack.quality, targetName: token.name,
+    const booked = await requestAutomation("bookDefense", message.uuid, { ticks: 4, action: "dodge" });
+    const response = await postRoll(defender, { ...adjusted, opposedQuality: attack.quality, targetName: token.name, _uqActionBooked: true, bookedTicks: booked,
       exchange: { type: "defense", attack: message.id } }, { ...options, mode: "public" });
-    if (response) {
-      const booked = await queueActionTicks(combatant, 4, {actionId:"dodge"});
-      await response.update({ content: response.content.replace("</footer>", `</footer><p>Gebuchte Ticks: <strong>${booked}</strong></p>`) });
-    }
     return response;
   }
   if (action === "skip") {
@@ -165,11 +238,7 @@ async function respond(message, action) {
       <footer><strong>${current.defender ? "Schadenspunkte" : "Summe"}: ${total}</strong></footer></article>`, [roll]);
   }
 
-  const checks = [
-    ...defender.items.filter(item => item.type === "weapon").map(item => weaponCheck(defender, item, "PA")),
-    ...defender.system.skills.filter(skill => skill.group === "Nahkampf").map(skill =>
-      techniqueCheck(defender, skill, "PA", techniqueSettings(defender, skill)))
-  ].filter(Boolean);
+  const checks = parryChecks(defender);
   if (!checks.length) throw new Error("Für diesen Charakter ist keine Parade hinterlegt.");
   const choices = checks.map((check, index) => `<option value="${index}">${escapeHtml(check.weapon ?? check.technique ?? check.attackName)}
     · ${check.ticks ?? 4} Ticks</option>`).join("");
@@ -206,7 +275,7 @@ async function respond(message, action) {
   let booked;
   if (book) {
     if (reactionCombatant(token) !== combatant) throw new Error("Der Kampfteilnehmer wurde inzwischen geändert.");
-    booked = await queueActionTicks(combatant, ticks, {actionId: maneuver ? "parry-maneuver" : "parry"});
+    booked = await requestAutomation("bookDefense", message.uuid, { ticks, action: maneuver ? "parry-maneuver" : "parry" });
   }
   const response = await postRoll(defender, { ...adjusted, targetName: token.name, opposedQuality: attack.quality,
     ...(book ? { bookedTicks: booked, _uqActionBooked: true } : {}),
@@ -221,11 +290,23 @@ function addActions(message, html) {
   card.querySelector(".ucurifunke-exchange")?.remove();
   const state = canRespond(message);
   if (!state) return;
-  const choices = [["parry", "Parade würfeln"], ["dodge", "Ausweichen"], ["skip", "Auf Abwehr verzichten"], ["damage", "Schaden würfeln"]]
+  const choices = [["damage", "Schaden würfeln"]]
     .filter(([action]) => allowed(state, action));
-  if (!choices.length && !state.defense && !state.intervened) return;
+  if (!choices.length && !state.defense && !state.intervened && !defenseOpen(state)) return;
   const group = document.createElement("div");
   group.className = "ucurifunke-exchange";
+  if (defenseOpen(state)) {
+    const status = document.createElement("p");
+    status.textContent = `Abwehr für ${state.token.name} ausstehend.`;
+    group.append(status);
+    if (canOfferDefense(state)) {
+      const reopen = document.createElement("a");
+      reopen.href = "#"; reopen.className = "uq-defense-reopen";
+      reopen.textContent = "Abwehrdialog für " + state.token.name + " öffnen";
+      reopen.addEventListener("click", event => { event.preventDefault(); void offerDefense(message); });
+      group.append(reopen);
+    }
+  }
   if (state.defense || state.intervened) {
     const status = document.createElement("p");
     status.textContent = state.damage ? "Schaden abgewickelt." : state.defense?.success || state.intervened ? "Angriff abgewehrt."
@@ -258,10 +339,29 @@ export function renderExchange(message, html) {
 }
 
 export function refreshExchange(message) {
-  const id = exchangeData(message)?.attack;
+  const id = exchangeData(message)?.type === "attack" ? message.id : exchangeData(message)?.attack;
   const attack = id && game.messages.get(id);
   if (!attack) return;
   for (const html of document.querySelectorAll("[data-message-id]")) {
     if (html.dataset.messageId === id) addActions(attack, html);
   }
+  const state = canRespond(attack);
+  if (!canOfferDefense(state)) void defenseDialogs.get(id)?.app?.close();
 }
+
+globalThis.Hooks?.on("createChatMessage", message => {
+  if (exchangeData(message)?.type === "attack") void offerDefense(message);
+});
+globalThis.Hooks?.on("updateChatMessage", refreshExchange);
+globalThis.Hooks?.on("deleteChatMessage", message => void defenseDialogs.get(message.id)?.app?.close());
+globalThis.Hooks?.once?.("ready", async () => {
+  for (const message of game.messages) {
+    if (!exchangeData(message)?.defenseDialog) continue;
+    const claim = message.getFlag("ucurifunke", "defenseClaim");
+    if (claim?.user === game.user.id) {
+      try { await requestAutomation("releaseDefense", message.uuid, { id: claim.id }); }
+      catch (error) { ui.notifications.warn(error.message); continue; }
+    }
+    void offerDefense(message);
+  }
+});
