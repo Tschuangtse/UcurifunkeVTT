@@ -7,6 +7,7 @@ import { addConditionOnce } from './combat-resolution.js';
 import { combatForToken } from './combat-scene.js';
 import { ownTurn } from './combat-rules.js';
 import { applyConditionEffects } from './conditions.js';
+import { damageFormula } from './combat-workflow.js';
 
 const rootOf=result=>game.messages.get(result.getFlag('ucurifunke','exchange')?.maneuverOf);
 const sourceOf=async message=>{const e=message.getFlag('ucurifunke','exchange');return e?.attackerToken?await fromUuid(e.attackerToken):(await fromUuid(e?.attacker))?.token;};
@@ -39,7 +40,8 @@ registerAutomation('pulseChoke',async request=>{
   const effect=effectFor(target,message),combat=source&&combatForToken(source),c=combat?.combatants.find(c=>c.tokenId===source.id),now=combat?.getFlag('ucurifunke','totalTicks')??0;
   if(effect?.maneuver?.kind!=='schwitzkasten'||!source.actor.testUserPermission(request.user,'OWNER')||!ownTurn(c,{allowComplex:true}))throw Error('Schwitzkasten kann nur im eigenen Zug des Haltenden fortgesetzt werden.');
   if(effect.maneuver.lastPulse===now)return;
-  const plan=request.plan??await request.savePlan({roll:(await new foundry.dice.Roll(e.normalDamage||e.damage||'1d6').evaluate()).toJSON()});
+  const formula=damageFormula(e.normalDamage||e.damage||'1d6');if(!formula)throw Error('Ungültige Schadensformel für Schwitzkasten.');
+  const plan=request.plan??await request.savePlan({roll:(await new foundry.dice.Roll(formula).evaluate()).toJSON()});
   const roll=typeof plan.roll==='string'?foundry.dice.Roll.fromJSON(plan.roll):foundry.dice.Roll.fromData(plan.roll),dazed=roll.total>stat(target.actor,'WS');
   if(dazed)await addConditionOnce(target.actor,{id:message.id+now},'Benommen');
   await target.setFlag('ucurifunke','effects',(target.getFlag('ucurifunke','effects')??[]).map(x=>x.id===effect.id?{...x,maneuver:{...x.maneuver,lastPulse:now}}:x));

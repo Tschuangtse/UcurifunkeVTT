@@ -84,12 +84,11 @@ export function renderCheckCard(check, dice, modifiers, result, confirmation) {
       : `Fertigkeitsprobe: <strong>${escapeHtml(check.name)}</strong>`;
   const { summary, detail } = combat ? renderCombat(check, dice, modifiers, confirmation)
     : check.kind === "attribute" ? renderAttribute(check, dice, net) : renderSkill(check, dice, net);
-  const outcome = check.resultLabel??(result.critical ? "Kritischer Erfolg" : result.fumble ? "Patzer" : result.success ? "Gelungen" : "Misslungen");
+  const lost=combat&&!result.success&&!result.fumble&&!result.critical&&dice[0]!==20&&result.quality>=0&&(check.opposedQuality!=null||check.attackCritical);
+  const outcome = check.resultLabel??(result.critical ? "Kritischer Erfolg" : result.fumble ? "Patzer" : check.exchange?.hiddenComparisonPending?'Vergleich ausstehend':lost?'Gelungen – Vergleich verloren':result.success ? "Gelungen" : "Misslungen");
   return `<article class="ucurifunke-check-card">
     <header>${title}</header>
     <div class="ucurifunke-card-summary">${summary}</div>
-    ${check.combatProfile?.names?.length?`<p><strong>Manöver:</strong> ${check.combatProfile.names.map(escapeHtml).join(', ')}</p>`:''}
-    ${check.exchange?.type==='attack'&&!result.success?'<p><strong>Der Angriff verfehlte.</strong></p>':''}
     ${check.misfire?`<p><strong>${escapeHtml(check.misfire)}</strong></p>`:''}
     ${!combat && check.effectModifiers?.length?`<div>Effekte: ${check.effectModifiers.map(row=>escapeHtml(row.name)+" "+signed(row.value)).join(" · ")}</div>`:""}
     ${combat ? "" : `<div>Erschwernis: <strong>${modifiers.penalty}</strong> · Erleichterung: <strong>${modifiers.bonus}</strong> · Netto: <strong>${signed(net)}</strong></div>`}
@@ -99,5 +98,6 @@ export function renderCheckCard(check, dice, modifiers, result, confirmation) {
     ${detail}
     <footer><span>Qualität: <strong>${result.quality}</strong></span>
       <strong class="ucurifunke-card-outcome${result.success ? " is-success" : ""}">${outcome}</strong></footer>
+    ${check.exchange?.type==='attack'&&!result.success?'<p class="uq-attack-miss"><strong>Der Angriff verfehlte.</strong></p>':''}
   </article>`;
 }

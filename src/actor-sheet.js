@@ -22,7 +22,7 @@ import { armorProtection, dodgeFieldsFor, dodgeOptions, linkAttack, selectedAtta
 import { requireAttackTargets } from './combat-targeting.js';
 import { postAttackSequence, attackTicks } from './combat-attack.js';
 import { planRetinue, retinueSource, syncRetinue } from "./retinue.js";
-import { addActionTicks, assertSameSelection, getSelection } from "./actions/combat.js";
+import { addActionTicks, assertActionReference, getSelection } from "./actions/combat.js";
 import { getCombatantInfo } from "./tick/data.js";
 import { equipmentImpairment } from "./equipment-state.js";
 import { readTechniqueSettings, techniqueCheck, techniqueFlag, techniqueSettings } from "./technique-check.js";
@@ -463,16 +463,19 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
       : skill ? techniqueCheck(actor, skill, mode, settings) : null;
     if (check && companionPerception) check = { kind: "attribute", name: check.name, value: check.value };
     if (!check || !Number.isInteger(check.value)) return;
+    const sourceToken=this.token??actor.token??canvas.tokens.controlled.find(t=>t.actor?.uuid===actor.uuid)?.document;
+    check={...check,sourceToken};
     target.disabled = true;
     try {
       const attackRoll=check.kind==='combat'&&['AT','FK'].includes(check.mode);
+      const initialSelection=getSelection(game,canvas);
       const chosenTargets=attackRoll?await requireAttackTargets(actor):null;
       if(attackRoll&&!chosenTargets)return;
       if(chosenTargets)check={...check,targetUuids:chosenTargets.targets.map(t=>t.uuid),multipleTargets:chosenTargets.multiple};
       const attackTarget = selectedAttackTarget(actor, check);
       const damage = kind === "weapon" ? weaponDamage(actor, actor.items.get(item)) : "";
       const weaponAttack = kind === "weapon";
-      const selection = skill || weaponAttack ? getSelection(game, canvas) : null;
+      const selection = skill || weaponAttack ? initialSelection : null;
       const canBookTicks = selection?.token?.actor?.uuid === actor.uuid;
       const abilityFlag = companionAbility && techniqueFlag(companionAbility);
       const remembered = abilityFlag && actor.getFlag("ucurifunke", "companionAbilityAttributes")?.[abilityFlag];
@@ -498,7 +501,7 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
       if (skill) {
         const updated = readTechniqueSettings(modifier.fields);
         bookTicks = canBookTicks && [true, 1, "1", "true", "on"].includes(modifier.fields.bookTicks) && updated.ticks > 0;
-        if (bookTicks) assertSameSelection(selection, getSelection(game, canvas));
+        if (bookTicks) assertActionReference(selection, game, canvas);
         check = techniqueCheck(actor, skill, mode, updated);
         if (Object.keys(updated).some(key => updated[key] !== settings[key])) {
           await actor.update({ ["flags.ucurifunke.techniqueSettings." + techniqueFlag(skill)]: updated });
@@ -519,12 +522,13 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
         bookTicks = [true, 1, "1", "true", "on"].includes(modifier.fields.bookTicks);
       }
       if (kind === "dodge") {
-        if (bookDodge) assertSameSelection(dodgeSelection, getSelection(game, canvas));
+        if (bookDodge) assertActionReference(dodgeSelection, game, canvas);
         const situation = dodgeOptions(modifier.fields, bookDodge ? getCombatantInfo(dodgeSelection.combatant).ticks : 0);
         if (!situation) return;
         check = { ...dodgeCheck(actor, situation), ...(bookDodge ? { bookedTicks: 4 } : {}) };
       }
       if(check.mode==='PA'&&canBookTicks)check={...check,reactionTicks:getCombatantInfo(selection.combatant).ticks};
+      check={...check,sourceToken};
       const rawAttack=attackRoll?check:null;
       if(!attackRoll)check = applyConditionEffects(actor, check, modifier.conditionSituation);
       let bookedTicks;

@@ -50,7 +50,7 @@ registerAutomation("damageAccept", async request => {
     netDamage(payload.damage,hardness);
     const loss=payload.damage>hardness&&structure>0?1:0;
     await updateActorOnce(item,'damage'+message.id,{'flags.ucurifunke.durability':{hardness,structure:structure-loss},...(structure-loss===0?{'system.carried':false,'system.equipped':false}:{})});
-    await message.setFlag(scope,'damageApplication',{...offer,status:'applied',acceptedBy:user.id,net:loss,gearId:item.id});return true;
+    await message.setFlag(scope,'damageApplication',{...offer,status:'applied',acceptedBy:user.id,net:loss,gearId:item.id,damage:payload.damage,armor:payload.armor});return true;
   }
   const originalNet = netDamage(payload.damage, payload.armor, payload.resistant === true);
   const net=profile.halfLife?Math.round(originalNet/2):originalNet;
@@ -60,7 +60,7 @@ registerAutomation("damageAccept", async request => {
   const source = "Kampfschaden · " + (message.speaker.alias || "Angriff")+(profile.names?.length?' · '+profile.names.join(', '):'');
   await updateActorOnce(token.actor, receipt, resourceChange(token.actor, "LE", -plan.net, source));
   if (token.actor.type === "bodypart" && plan.loss) await forwardPartDamage(token, plan.loss, receipt);
-  await message.setFlag(scope, "damageApplication", { ...offer, status: "applied", acceptedBy: user.id, net: plan.net });
+  await message.setFlag(scope, "damageApplication", { ...offer, status: "applied", acceptedBy: user.id, net: plan.net,damage:payload.damage,armor:payload.armor,resistant:payload.resistant===true });
   await syncActorDefeat(token.actor);
   const root=game.messages.get(exchange.attack);if(root)await planMovement(root,canRespond(root));
   if(profile.halfLife&&originalNet>stat(token.actor,'WS'))await addConditionOnce(token.actor,message,'Benommen');
@@ -127,6 +127,14 @@ export function renderDamageApplication(message, html) {
   if (!publicDamage(message) || !message.isContentVisible) return;
   const card = html.querySelector(".ucurifunke-check-card");
   const offer = offerOf(message);
+  if(offer?.status==='applied'&&card){
+    const gear=message.getFlag(scope,'exchange')?.profile?.gear;
+    const footer=card.querySelector('[data-damage-result], footer');if(footer)footer.textContent=(gear?'Strukturverlust: ':'Schadenspunkte: ')+offer.net;
+    const tp=card.querySelector('[data-damage-tp]');if(tp&&offer.damage!=null)tp.textContent='Übernommene Trefferpunkte: '+offer.damage;
+    const armor=card.querySelector('[data-damage-armor]');if(armor&&offer.armor!=null)armor.textContent=(gear?'Härte: ':'Rüstungsschutz: ')+offer.armor;
+    if(!gear&&typeof offer.resistant==='boolean'){let resistance=card.querySelector('[data-damage-resistance]');if(!resistance){resistance=document.createElement('div');resistance.dataset.damageResistance='';footer?.before(resistance);}resistance.textContent='Resistenz: '+(offer.resistant?'Ja':'Nein');}
+  }
+
   card?.querySelector('.uq-damage-resume')?.remove();
   if(offer?.status==='paused'){
     const token=foundry.utils.fromUuidSync(offer.target);

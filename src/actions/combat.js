@@ -24,7 +24,7 @@ export function getSelection(game, canvas) {
     candidate.tokenId === token.id && (candidate.sceneId ?? combat.scene?.id) === sceneId
   );
   if (combatants.length !== 1) return { error: "Der ausgewählte Token muss eindeutig zur Turnorder dieses Kampfes gehören." };
-  return { combat, combatant: combatants[0], token, sceneId };
+  return { combat, combatant: combatants[0], token, sceneId,actorUuid:combatants[0].actor?.uuid };
 }
 
 export function assertSameSelection(expected, current) {
@@ -35,14 +35,27 @@ export function assertSameSelection(expected, current) {
   }
 }
 
+export function assertActionReference(expected, game, canvas) {
+  const participants=[...(expected.combat?.combatants??[])].filter(c=>c.tokenId===expected.token.id&&(c.sceneId??expected.sceneId)===expected.sceneId);
+  if (!canvas?.ready || canvas.scene?.id !== expected.sceneId || viewedCombat(game) !== expected.combat
+    || !expected.combat.started || ![...expected.combat.combatants].includes(expected.combatant)
+    || participants.length!==1||participants[0]!==expected.combatant
+    || expected.combatant.tokenId !== expected.token.id || expected.token.destroyed
+    || expected.actorUuid&&expected.combatant.actor?.uuid!==expected.actorUuid
+    || expected.token.document?.parent?.tokens?.get&&expected.token.document.parent.tokens.get(expected.token.id)!==expected.token.document) {
+    throw new Error("Der ursprüngliche Kampf oder Token ist nicht mehr verfügbar.");
+  }
+  if (!game.user?.isGM && !expected.token.document?.isOwner) throw new Error(OWNERSHIP_ERROR);
+}
+
 export async function addActionTicks(expected, ticks, { game, canvas, actionId, modified=false, fixed=false, loadApi = () => tickApi }) {
   if (!Number.isInteger(ticks) || ticks < 0 || ticks > (modified?1000000:32)) throw new Error("Ungültige Tickkosten.");
-  assertSameSelection(expected, getSelection(game, canvas));
+  assertActionReference(expected, game, canvas);
   const ruleError = actionRuleError(expected.combatant, ACTIONS.get(actionId) ?? LEGACY_ACTIONS.get(actionId));
   if (ruleError) throw new Error(ruleError);
   const api = await loadApi();
   // Recheck permissions and identity before persisting.
-  assertSameSelection(expected, getSelection(game, canvas));
+  assertActionReference(expected, game, canvas);
   const changedRule = actionRuleError(expected.combatant, ACTIONS.get(actionId) ?? LEGACY_ACTIONS.get(actionId));
   if (changedRule) throw new Error(changedRule);
   if (ticks === 0 && !actionId && actionTickCost(0,expected.token.document,actionId)===0) return 0;

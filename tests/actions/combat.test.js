@@ -102,9 +102,6 @@ for (const [name, mutate] of [
   ["no encounter", f => { f.game.combat = null; }],
   ["unstarted encounter", f => { f.game.combat.started = false; }],
   ["canvas teardown", f => { f.canvas.ready = false; }],
-  ["no selection", f => { f.canvas.tokens.controlled = []; }],
-  ["multiple selection", f => { f.canvas.tokens.controlled.push({ id: "token-b" }); }],
-  ["nonparticipant", f => { f.canvas.tokens.controlled = [{ id: "unknown" }]; }],
   ["wrong scene", f => { f.combatant.sceneId = "other-scene"; }],
   ["ambiguous participant", f => { f.game.combat.combatants.push({ ...f.combatant, id: "duplicate" }); }]
 ]) {
@@ -163,12 +160,15 @@ test("zero ticks does not wake waiting combatants or advance time", async () => 
   assert.deepEqual(f.calls, []);
 });
 
-test("changing selection in the dialog cannot charge another combatant", async () => {
+test("changing selection retains the original combatant reference", async () => {
   const f = fixture();
   const expected = getSelection(f.game, f.canvas);
   f.canvas.tokens.controlled = [{ id: "token-b" }];
-  await assert.rejects(addActionTicks(expected, 8, f), /geändert/);
-  assert.deepEqual(f.calls, []);
+  await addActionTicks(expected, 8, f);
+  assert.deepEqual(f.calls, [["queue",f.combatant,8]]);
+});
+for(const controlled of[[],[{id:'token-b'}],[{id:'unknown'},{id:'token-b'}]])test('captured token remains valid with '+controlled.length+' currently controlled tokens',async()=>{
+  const f=fixture(),expected=getSelection(f.game,f.canvas);f.canvas.tokens.controlled=controlled;await addActionTicks(expected,4,f);assert.deepEqual(f.calls,[["queue",f.combatant,4]]);
 });
 
 test("ending or switching combat while loading the dependency prevents writing", async () => {

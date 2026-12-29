@@ -8,6 +8,7 @@ import { combatForToken } from './combat-scene.js';
 import { escapeHtml as esc } from './check-card.js';
 import { maneuverDamage } from './combat-attack.js';
 import { planMovement } from './maneuver-decisions.js';
+import { hiddenAttackData } from './hidden-combat.js';
 
 const attempted=new Set(),damageWindows=new Map();let queue=Promise.resolve();
 export function offerAutomaticDamage(message) {
@@ -53,7 +54,7 @@ async function applyHitEffects(message,state) {
   if(p.followup)await message.setFlag('ucurifunke','maneuverFollowup',{key:p.followup,actor:token.uuid,penalty:p.ansage??0,status:'pending',prone:p.prone??false});
 }
 registerAutomation('attackEffects',async({document:message})=>{
-  const attack=message.getFlag('ucurifunke','exchange');if(attack?.type!=='attack'||!attack.automatic)return;
+  const attack=hiddenAttackData(message);if(attack?.type!=='attack'||!attack.automatic)return;
   const actor=await fromUuid(attack.attacker),source=attack.attackerToken?await fromUuid(attack.attackerToken):actor?.token,p=attack.profile??{};
   if(!message.getFlag('ucurifunke','maneuverStarted')){
     if(source&&!attack.counterOf&&attack.action!=='opportunity'){
@@ -65,6 +66,7 @@ registerAutomation('attackEffects',async({document:message})=>{
   }
   if(!attack.success&&!attack.critical)return;
   const state=canRespond(message);if(!state||state.canDefend&&!state.defense&&!state.intervened)return;
+  if(state.defense?.hiddenComparisonPending)return;
   if(message.getFlag('ucurifunke','maneuverResolved'))return;
   const hit=!state.intervened&&combatOutcome(attack,state.defense);
   if(hit&&state.token)await applyHitEffects(message,state);
@@ -88,10 +90,11 @@ async function refresh(message) {
   }
 }
 Hooks.on('ucurifunkeExchangeUpdated',message=>void refresh(message));
-Hooks.on('createChatMessage',message=>{
-  void refresh(message);
+const counters=new Set();
+function offerCounter(message){
   const e=message.getFlag('ucurifunke','exchange');
-  if(e?.type==='defense'&&e.success&&e.profile?.counter&&message.author?.id===game.user.id){
+  if(e?.type==='defense'&&!e.hiddenComparisonPending&&e.success&&e.profile?.counter&&message.author?.id===game.user.id&&!counters.has(message.id)&&!game.messages.has('CT'+e.attack.slice(0,14))){
+    counters.add(message.id);
     const original=game.messages.get(e.attack),a=original?.getFlag('ucurifunke','exchange'),actor=foundry.utils.fromUuidSync(a?.attacker),defender=foundry.utils.fromUuidSync(a?.target)?.actor;
     const source=a?.attackerToken?foundry.utils.fromUuidSync(a.attackerToken):actor?.token;
     const weapon=defender&&combatWeapon(defender,e.weaponId);
@@ -100,7 +103,9 @@ Hooks.on('createChatMessage',message=>{
       exchange:{type:'attack',mode:'AT',success:true,quality:e.quality,automatic:true,successOnly:true,target:source.uuid,attacker:defender.uuid,attackerToken:a.target,weaponId:weapon.id,damage:maneuverDamage(weapon.system.damage,{...e.profile,damageAdd:(e.profile.damageAdd??0)+bonus}),counterOf:original.id,
         profile:{...e.profile,counter:false,noDamage:false}}});
   }
-});
+}
+Hooks.on('createChatMessage',message=>{void refresh(message);offerCounter(message);});
+Hooks.on('updateChatMessage',offerCounter);
 Hooks.once('ready',()=>{for(const m of game.messages)offerAutomaticDamage(m);});
 function cleanupTurnEffects(combatant){
   if(!automationAuthority())return;

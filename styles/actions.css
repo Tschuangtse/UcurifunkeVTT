@@ -83,7 +83,19 @@
 .uq-combat-slider>span { grid-column:1/-1; }
 .uq-maneuver-warning { border:2px solid currentColor; padding:.6rem; border-radius:4px; }
 .uq-dodge-values { border-bottom:1px solid currentColor; margin-bottom:.6rem; }
-.uq-maneuver-followups { margin-top:.5rem; }
+.uq-maneuver-followups { display:grid; gap:.65rem; margin-top:.8rem; padding-top:.8rem; border-top:1px solid currentColor; }
+.uq-maneuver-followups button { width:100%; min-height:2.4rem; white-space:normal; line-height:1.4; padding:.5rem .75rem; }
+.uq-dodge-fields { display:grid; gap:.8rem; margin-bottom:1rem; }
+.uq-dodge-fields>label { display:flex; align-items:center; gap:.6rem; }
+.uq-dodge-fields>label:has(select) { display:grid; }
+.uq-dodge-fields select { width:100%; }
+.uq-combat-radios { margin:.6rem 0; padding:.6rem; }
+.uq-combat-radios>div { display:flex; gap:.6rem 1rem; flex-wrap:wrap; }
+.uq-combat-radios label { display:flex; align-items:center; gap:.4rem; min-height:1.8rem; }
+.uq-combat-radios input { flex:none; }
+.ucurifunke-dialog input[type=checkbox],.ucurifunke-dialog input[type=radio] { outline:1px solid color-mix(in srgb,currentColor 65%,transparent); outline-offset:1px; }
+.ucurifunke-dialog input[type=radio] { border-radius:50%; }
+[data-combat-summary] { padding:.65rem; border:1px solid currentColor; border-radius:4px; line-height:1.7; }
 @media (max-width: 480px) {
   #ucurifunke-quick-combat-actions .uqca-actions { grid-template-columns: 1fr; }
   #ucurifunke-quick-combat-actions .uqca-tabs button { padding: 6px 3px; gap: 3px; font-size: 12px; }

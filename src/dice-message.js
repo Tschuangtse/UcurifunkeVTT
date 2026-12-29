@@ -1,4 +1,5 @@
 import { rollSoundsEnabled } from "./gui-preferences.js";
+import { requestAutomation } from './automation-queue.js';
 
 export function postDiceMessage(content, rolls, { actor, speaker, mode, hiddenSubject, exchange } = {}) {
   const ChatMessage = foundry.documents.ChatMessage;
@@ -13,6 +14,10 @@ export function postDiceMessage(content, rolls, { actor, speaker, mode, hiddenSu
   if (data.blind && hiddenSubject) {
     const characterName = message.speaker?.alias || actor?.name || globalThis.game?.user?.name;
     data.flags = { ucurifunke: { hiddenCheck: { characterName, subject: hiddenSubject } } };
+  }
+  if(data.blind&&exchange?.type==='attack'&&exchange.automatic){
+    data.flags??={};data.flags.ucurifunke??={};data.flags.ucurifunke.hiddenCombatSecret={...exchange,initiator:game.user.id};
+    return ChatMessage.create(data).then(async secret=>{await requestAutomation('publishHiddenAttack',secret.uuid);return secret;});
   }
   if (exchange && !data.blind && !data.whisper?.length) {
     data.flags = { ucurifunke: { exchange:{...(globalThis.game?.user?.id?{initiator:game.user.id}:{}),...exchange} } };

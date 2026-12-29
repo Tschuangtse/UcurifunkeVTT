@@ -14,20 +14,22 @@ import { registerAutomation, requestAutomation, updateActorOnce } from "./automa
 import { actionRuleError } from "./combat-rules.js";
 import { incomingDamage, combatOutcome } from './maneuver-rules.js';
 import { applyCombatOptions, combatProfile } from './combat-options.js';
+import { hiddenAttackData } from './hidden-combat.js';
 
 const pending = new Set();
 const defenseDialogs = new Map();
 
-export const dodgeFields = `<div>
-  <label><input type="checkbox" name="aware" required> Angriff wahrgenommen und nicht umzingelt</label>
+export const dodgeFields = `<div class="uq-dodge-fields">
+  <label><input type="checkbox" name="surrounded"> Umzingelt?</label>
   <label><input type="checkbox" name="running"> Seit dem letzten eigenen Zug gerannt</label>
   <label>Körperlage <select name="posture"><option value="0">Stehend</option><option value="2">Kniend</option><option value="4">Liegend</option></select></label>
   <label>Beengte Umgebung <select name="cramped"><option value="0">Kein Abzug</option><option value="2">−2</option><option value="4">−4</option></select></label>
+  <p data-dodge-blocked hidden>Umzingelte Akteure können nicht ausweichen.</p>
 </div>`;
 export const dodgeFieldsFor = actor => dodgeFields.replace(`value="${combatPosture(actor)}">`, `value="${combatPosture(actor)}" selected>`);
 
 export function dodgeOptions(fields, ticks) {
-  if (![true, "on", "true", 1].includes(fields?.aware)) return null;
+  if ([true, "on", "true", 1].includes(fields?.surrounded)) {globalThis.ui?.notifications?.warn('Umzingelte Akteure können nicht ausweichen.');return null;}
   return { ticks, running: [true, "on", "true", 1].includes(fields.running),
     posture: Number(fields.posture), cramped: Number(fields.cramped) };
 }
@@ -67,8 +69,8 @@ function exchangeData(message) {
 }
 
 export function canRespond(message) {
-  const attack = exchangeData(message);
-  if (attack?.type !== "attack" || attack.fumble || !attack.success&&!attack.critical || !(attack.quality >= 0)&&!attack.critical&&!attack.misfireHit || !message.isContentVisible || message.blind || message.whisper.length) return null;
+  const attack = hiddenAttackData(message);
+  if (attack?.type !== "attack" || attack.fumble || !attack.success&&!attack.critical || !attack.secretAttack&&!(attack.quality >= 0)&&!attack.critical&&!attack.misfireHit || !message.isContentVisible || message.blind || message.whisper.length) return null;
   const target = attack.target && foundry.utils.fromUuidSync(attack.target);
   const token = target?.actor && !target.hidden ? target : null;
   const responses = game.messages.filter(other => !other.blind && !other.whisper.length && exchangeData(other)?.attack === message.id).map(exchangeData);
@@ -78,7 +80,7 @@ export function canRespond(message) {
   const attacker = foundry.utils.fromUuidSync(attack.attacker);
   const defender=token&&effectiveActor(token.actor,token);
   return { attack, token, defender, attacker,sourceToken:attack.attackerToken?foundry.utils.fromUuidSync(attack.attackerToken):attacker?.token, defense, intervened, damage,
-    damageRule:incomingDamage({attack,defense,attacker,defender}),
+    damageRule:attack.secretAttack?(message.getFlag('ucurifunke','hiddenResolution')??exchangeData(message).hiddenResolution)?.rule??{scale:0}:incomingDamage({attack,defense,attacker,defender}),
     claim: message.getFlag("ucurifunke", "defenseClaim"),
     canDefend: Boolean(token && !attack.successOnly && !message.blind && !message.whisper.length) };
 }
@@ -86,7 +88,7 @@ export function canRespond(message) {
 export function allowed(state, action) {
   if (!state) return false;
   if (["parry", "dodge", "skip"].includes(action) && (state.intervened || state.claim && state.claim.user !== game.user.id)) return false;
-  if (action === "dodge") return state.attack.action !== "approach" && state.canDefend && !state.damage && !state.defense && state.attack.mode === "AT" && Number.isInteger(state.attack.quality)
+  if (action === "dodge") return state.attack.action !== "approach" && state.canDefend && !state.damage && !state.defense && state.attack.mode === "AT" && (state.attack.secretAttack||Number.isInteger(state.attack.quality))
     && Boolean(dodgeCheck(state.defender)) && Boolean(reactionCombatant(state.token))
     && (game.user.isGM || state.defender.isOwner);
   if (action === "parry" || action === "skip") return state.canDefend && !state.damage && !state.defense && (game.user.isGM || state.defender.isOwner);
@@ -153,7 +155,7 @@ export async function offerDefense(message) {
       classes: [...SYSTEM_DIALOG_CLASSES, "uq-defense-choice"], window: { title: "Angriff auf " + state.token.name },
       position: { width: 520 }, modal: false, rejectClose: false,
       content: `<p><strong>${escapeHtml(state.attacker?.name ?? "Ein Angreifer")}</strong> greift <strong>${escapeHtml(state.token.name)}</strong> an.</p>
-        <p>Angriffsqualität: <strong>${state.attack.quality}</strong>${state.attack.critical?' · Kritischer Angriff':''}. Wähle die Abwehr für <strong>${escapeHtml(state.token.name)}</strong>.</p>
+        <p>${state.attack.secretAttack?'Verdeckter Angriff – Angriffsqualität und Würfelergebnis bleiben verborgen.':`Angriffsqualität: <strong>${state.attack.quality}</strong>${state.attack.critical?' · Kritischer Angriff':''}.`} Wähle die Abwehr für <strong>${escapeHtml(state.token.name)}</strong>.</p>
         <p class="hint">Schließen führt keine Handlung aus. Der Abwehrdialog lässt sich über den Hinweis auf der Angriffskarte erneut öffnen.</p>`,
       buttons: choices.map(([action, label, icon]) => ({ action, label, icon: "fa-solid fa-" + icon, callback: () => action })),
       render: (_event, dialog) => { entry.app = dialog; }
@@ -183,7 +185,7 @@ function ensure(message, action) {
 
 function postResponse(actor, message, type, content, rolls = [],extra={}) {
   return postDiceMessage(content, rolls, { actor, mode: "public",
-    exchange: { type, attack: message.id, success: false,...extra } });
+    exchange: { type, attack: message.id, success: false,...(type==='defense'&&exchangeData(message)?.secretAttack?{hiddenComparisonPending:true}:{}),...extra } });
 }
 
 function defenseCheck(check,attack,mode){
@@ -205,8 +207,8 @@ export async function respond(message, action) {
     if (!situation || reactionCombatant(token) !== combatant) return;
     const adjusted = applyConditionEffects(defender, defenseCheck(dodgeCheck(defender, situation),attack,'dodge'), options.conditionSituation);
     const booked = await requestAutomation("bookDefense", message.uuid, { ticks: 4, action: "dodge" });
-    const response = await postRoll(defender, { ...adjusted, opposedQuality: attack.quality, attackCritical:attack.critical, targetName: token.name, _uqActionBooked: true, bookedTicks: booked,
-      exchange: { type: "defense", attack: message.id,mode:'dodge' } }, { ...options, mode: "public" });
+    const response = await postRoll(defender, { ...adjusted, opposedQuality: attack.secretAttack?undefined:attack.quality, attackCritical:attack.secretAttack?false:attack.critical, targetName: token.name, _uqActionBooked: true, bookedTicks: booked,
+      exchange: { type: "defense", attack: message.id,mode:'dodge',...(attack.secretAttack?{hiddenComparisonPending:true}:{}) } }, { ...options, mode: "public" });
     return response;
   }
   if (action === "skip") {
@@ -242,9 +244,9 @@ export async function respond(message, action) {
     return postResponse(attacker, message, "damage", `<article class="ucurifunke-check-card">
       <header>Schaden${token ? ` gegen <strong>${escapeHtml(token.name)}</strong>` : ""}</header>
       <div>${escapeHtml(options.damage)} · Modifikator: ${modifier >= 0 ? "+" : ""}${modifier}</div>
-      <div>Trefferpunkte: <strong>${roll.total}</strong>${scaled!==roll.total?` · gewertet: ${scaled}`:""}</div>
-      ${current.defender ? `<div>Rüstungsschutz: <strong>${armor}</strong></div>` : ""}
-      <footer><strong>${current.defender ? profile.gear?"Schaden gegen Gegenstandshärte":"Voraussichtliche Schadenspunkte (ohne Resistenz)" : "Summe"}: ${total}</strong></footer></article>`, [roll],{
+      <div data-damage-tp>Trefferpunkte: <strong>${roll.total}</strong>${scaled!==roll.total?` · gewertet: ${scaled}`:""}</div>
+      ${current.defender ? `<div data-damage-armor>Rüstungsschutz: <strong>${armor}</strong></div>` : ""}
+      <footer data-damage-result><strong>${current.defender?'Schadensübernahme ausstehend':'Summe: '+total}</strong></footer></article>`, [roll],{
         target:attack.target,automatic:attack.automatic,profile,scale:rule?.scale??1,reduction:rule?.reduction??0,withoutAnsage:rule?.withoutAnsage??false});
   }
 
@@ -289,9 +291,9 @@ export async function respond(message, action) {
     if (reactionCombatant(token) !== combatant) throw new Error("Der Kampfteilnehmer wurde inzwischen geändert.");
     booked = await requestAutomation("bookDefense", message.uuid, { ticks, action: maneuver ? "parry-maneuver" : "parry",fixed:options.combat?.selected.some(m=>m.id==='hurtig') });
   }
-  const response = await postRoll(defender, { ...adjusted, targetName: token.name, opposedQuality: attack.quality, attackCritical:attack.critical,
+  const response = await postRoll(defender, { ...adjusted, targetName: token.name, opposedQuality: attack.secretAttack?undefined:attack.quality, attackCritical:attack.secretAttack?false:attack.critical,
     ...(book ? { bookedTicks: booked, _uqActionBooked: true } : {}),
-    exchange: { type: "defense", attack: message.id,mode:'parry',weaponId:check.weaponId } },
+    exchange: { type: "defense", attack: message.id,mode:'parry',weaponId:check.weaponId,...(attack.secretAttack?{hiddenComparisonPending:true}:{}) } },
     { ...options, mode: "public" });
   return response;
 }
@@ -327,7 +329,7 @@ function addActions(message, html) {
   }
   if (state.defense || state.intervened) {
     const status = document.createElement("p");
-    status.textContent = state.damage ? "Schaden abgewickelt." : state.defense?.success || state.intervened ? "Angriff abgewehrt."
+    status.textContent = state.damage ? "Schaden abgewickelt." : state.defense?.hiddenComparisonPending?'Vergleich wird ausgewertet.':state.defense?.success || state.intervened ? "Angriff abgewehrt."
       : state.attack.action === "approach" ? "Annähern gelungen: ein Feld näher gehen." : "Treffer.";
     group.append(status);
   }

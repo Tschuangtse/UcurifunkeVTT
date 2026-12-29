@@ -10,7 +10,7 @@ export function actorCombatant(actor) {
 }
 export function assertCheckTurn(actor, check) {
   if (!actor || check.kind !== "combat" || check._uqActionBooked) return;
-  const c = actorCombatant(actor);
+  const c = check.sourceToken ? combatForToken(check.sourceToken)?.combatants?.find(c=>c.tokenId===check.sourceToken.id) : actorCombatant(actor);
   if (!c?.parent?.started) return;
   const kind = (check.reactive ?? check.mode === "PA") ? "reaction" : "action";
   const error = actionRuleError(c, { kind,id:check.actionId??(check.mode==='PA'?'parry':undefined) });
@@ -18,7 +18,7 @@ export function assertCheckTurn(actor, check) {
 }
 export function applyReactionPenalty(actor, check) {
   if (!actor || !(check.kind === "combat" || check.combatContext) || check._uqReaction || !(check.reactive ?? check.mode === "PA")) return check;
-  const combatant = actorCombatant(actor);
+  const combatant = check.sourceToken ? combatForToken(check.sourceToken)?.combatants?.find(c=>c.tokenId===check.sourceToken.id) : actorCombatant(actor);
   const state = tickState(combatant);
   const ticks = check.reactionTicks ?? state.ticks + state.pending;
   const opportunity=check.actionId==='opportunity';

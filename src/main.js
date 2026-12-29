@@ -21,6 +21,7 @@ import "./combat-marker-default.js";
 import "./defeat.js";
 import "./damage-workflow.js";
 import "./combat-resolution.js";
+import "./hidden-combat.js";
 import "./maneuver-followups.js";
 import "./maneuver-decisions.js";
 import { UcurifunkeActor } from "./actor.js";

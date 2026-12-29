@@ -67,9 +67,11 @@ export function maneuverWarnings(selected,{skill,weapon,targets=1}={}) {
   return [...new Set(warnings)];
 }
 export function maneuverProfile(selected,{actor,target,armor=0,balanceBonus=0,distanceClassPenalty=0,baseTicks=0,targets=1,weapon,attack}={}) {
+  const sides=new Set(selected.map(s=>maneuverById(s.id)?.side));if(sides.has('AT')&&sides.has('unarmed'))throw Error('Bewaffnete und waffenlose Manöver sind nicht kombinierbar.');
   const p={selected,penalty:0,defensePenalty:0,damageAdd:0,damageFactor:1,tickFactor:1,extraTicks:0,repeats:1,notes:[],names:[],ansage:0};
   const has=id=>selected.some(s=>s.id===id);
-  for(const s of selected){const m=maneuverById(s.id);if(!m)throw Error('Unbekanntes Manöver.');
+  p.modifiers=[];
+  for(const s of selected){const m=maneuverById(s.id);if(!m)throw Error('Unbekanntes Manöver.');const before=p.penalty;
     if(!Number.isSafeInteger(s.ansage)||s.ansage<0||s.ansage>100000||!Number.isSafeInteger(s.extra))throw Error('Ansagen müssen positive ganze Zahlen oder 0 sein.');
     if(m.cap&&s.ansage>Math.max(0,stat(actor,'KK')-10))p.notes.push('Wuchtschlag-Ansage überschreitet KK − 10; SL-Freigabe erforderlich.');
     p.names.push(m.name);p.penalty+=m.penalty+(m.ansage?s.ansage:0);p.ansage+=s.ansage;
@@ -98,6 +100,7 @@ export function maneuverProfile(selected,{actor,target,armor=0,balanceBonus=0,di
     if(m.charge)p.damageAdd+=2+Math.min(4,Math.max(0,Math.floor((stat(actor,'GS')-3)/2)));
     if(m.jump)p.damageAdd+=Math.round(stat(actor,'GS')/2);
     if(m.id==='warnschuss'&&s.extra===1){p.noDamage=false;p.fixedDamage=1;p.penalty+=armor;}
+    p.modifiers.push([m.name+(m.ansage?' (Ansage '+s.ansage+')':''),p.penalty-before]);
   }
   p.ticks=p.fixedTicks??Math.max(0,Math.ceil(baseTicks*p.tickFactor+p.extraTicks));
   return p;
@@ -108,6 +111,7 @@ export function combatOutcome(attack,defense) {
   if(defense.critical)return false;
   if(attack.critical)return true;
   if(defense.fumble)return true;
+  if(defense.success===false)return true;
   if(defense.quality==null)return !defense.success;
   return defense.quality<=attack.quality;
 }

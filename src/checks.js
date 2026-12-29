@@ -121,7 +121,7 @@ export async function prepareRoll(check, fields = "", { allowBlind = true, actor
   if(actor&&hasCombatOptions(check)){
     const targets=check.targetUuids?.map(uuid=>({uuid,name:globalThis.foundry?.utils?.fromUuidSync?.(uuid)?.name??''}))
       ??[...(globalThis.game?.user?.targets??[])].filter(t=>t.actor?.uuid!==actor.uuid).map(t=>({uuid:t.document.uuid,name:t.name}));
-    combatContext={targets,target:context.target??globalThis.foundry?.utils?.fromUuidSync?.(targets[0]?.uuid),multiple:check.multipleTargets??false,...context};
+    combatContext={sourceToken:check.sourceToken,targets,target:context.target??globalThis.foundry?.utils?.fromUuidSync?.(targets[0]?.uuid),multiple:check.multipleTargets??false,...context};
     combatUI=combatOptionFields(actor,check,combatContext);combatContext.defaults=combatUI.defaults;
   }
   const choices = actor ? situationalConditionOptions(actor.system, check) : [];
@@ -181,8 +181,11 @@ export async function prepareRoll(check, fields = "", { allowBlind = true, actor
       const inputs = [...dialog.element.querySelectorAll('input[name="difficulty"], input[name="relief"]')];
       const submit = dialog.element.querySelector('button[data-action="ok"], button[type="submit"]');
       const refresh = () => {
-        if (submit) submit.disabled = inputs.some(input => !input.validity.valid);
+        const surrounded=dialog.element.querySelector('[name=surrounded]')?.checked;
+        if (submit) submit.disabled = Boolean(surrounded)||inputs.some(input => !input.validity.valid);
+        const notice=dialog.element.querySelector('[data-dodge-blocked]');if(notice)notice.hidden=!surrounded;
       };
+      dialog.element.querySelector('[name=surrounded]')?.addEventListener('change',refresh);
       for (const input of inputs) {
         input.addEventListener("click", () => {
           if (input.value === "0") {
