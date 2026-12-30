@@ -157,7 +157,7 @@ export class TimelineApp extends HandlebarsApplicationMixin(ApplicationV2) {
         item.canRollInitiative = !item.isEvent && canRollInitiative(item.combatant);
         item.canManageComplexAction = !item.isEvent && canManageComplexAction(item.combatant);
         item.canAdvanceComplexAction = !item.isEvent && canAdvanceComplexAction(item.combatant);
-        if(item.complexAction?.magic)item.magicButton=item.complexAction.magic.status==='pending'?'Probe würfeln':item.complexAction.spent>=item.complexAction.duration?'Wirkdauer läuft':null;
+        if(item.complexAction?.magic)item.magicButton=item.complexAction.magic.status==='pending'?'Probe würfeln':item.complexAction.spent>=item.complexAction.duration?'Zauberdauer läuft':null;
       }
     }
     const scale = Number(game.settings.get(MODULE_ID, "scale") ?? 1);
