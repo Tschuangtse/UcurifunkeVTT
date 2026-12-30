@@ -1,5 +1,6 @@
 import { readDamage, regenerationTraits } from "./energy.js";
 import { sourceKeywords, keywordScope, reloadFromKeywords } from "./keywords.js";
+import { castingTicks,magicTab } from './magic-rules.js';
 const SKILLS = {
   BodySkills: "Körper", SocialSkills: "Gesellschaft", NatureSkills: "Natur",
   AcademicSkills: "Wissen", CraftingSkills: "Handwerk", HobbySkills: "Hobby",
@@ -129,12 +130,14 @@ export function convertCharacter(source) {
       .filter(attribute => string(attribute?.LongName)).map(attribute =>
         attributesByKey.get(string(attribute.ShortName)) ??
         { name: string(attribute.LongName), key: string(attribute.ShortName), value: attributeValue(attribute) });
+    const time=row.ActivationDuration??row.CastingTime??row.CastingTicks??'';
     const check = (name, value, rollName = "") => ({ name, group, rollName,
+      ...(magicTab(group)?{castingTicks:castingTicks(time),castingTimeText:String(time),castingHasCheck:row.HasCheck!==false}:{}),
       value: rollName && theorist && ["BodySkills", "CraftingSkills"].includes(field)
         ? Math.sign(value) * Math.round(Math.abs(value) / 2) : value,
       attributes: checkAttributes, rollable: Boolean(rollName) && checkAttributes.length === 3 });
     const value = integer(row.TotalValue ?? row.Value);
-    const rootRoll = SINGLE_CHECKS.has(field) && (field !== "Rituals" || row.HasCheck !== false);
+    const rootRoll = SINGLE_CHECKS.has(field) && (field !== 'Rituals'||row.HasCheck !== false);
     return [check(name, value, rootRoll ? name : ""), ...list(row.Subskills).filter(sub => string(sub.Name))
       .map(sub => check(name + " – " + sub.Name, integer(sub.TotalValue ?? (value + integer(sub.BaseValue))),
         MUNDANE_SPECIALIZATIONS.has(field) ? string(sub.Name) : ""))];

@@ -2,6 +2,7 @@ import { combatWeapon } from './unarmed.js';
 import { combatFocus } from './combat-focus.js';
 import { MANEUVERS, checked, selections, maneuverProfile, maneuverWarnings, rangedModifiers, stat } from './maneuver-rules.js';
 import { escapeHtml as esc } from './check-card.js';
+import { rangedCrowd } from './ranged-crowd.js';
 
 export function hasCombatOptions(check) {
   return check?.kind==='combat'&&!check.title&&!check.maneuverEscape&&['AT','FK','PA'].includes(check.mode)&&!['approach','retreat','intervene'].includes(check.actionId);
@@ -15,8 +16,8 @@ export function rangedDefaults(actor,target,explicitSource) {
   const size=scene?.grid?.size??100,unit=scene?.grid?.distance??1;
   const point=t=>({x:t.x+(t.width??1)*size/2,y:t.y+(t.height??1)*size/2});
   let distance=0,crowd=0;
-  if(source&&doc){const a=point(source),b=point(doc);distance=Math.round(Math.hypot(a.x-b.x,a.y-b.y)/size*unit);
-    crowd=[...(scene.tokens??[])].filter(t=>t.id!==doc.id&&t.id!==source.id&&!t.hidden&&Math.max(Math.abs(point(t).x-b.x),Math.abs(point(t).y-b.y))<=2*size).length;}
+  if(source&&doc&&scene?.grid){const a=point(source),b=point(doc);distance=Math.round(Math.hypot(a.x-b.x,a.y-b.y)/size*unit);
+    crowd=rangedCrowd(doc,source).length;}
   const sizes=['winzig','sehr klein','klein','mittel','groß','riesig','gigantisch'];
   const label=doc?.actor?.system?.companionDetails?.find(r=>r.name==='Größenklasse')?.value?.toLocaleLowerCase('de');
   return{movement:0,cover:0,distance:Math.min(200,distance),aim:0,size:label&&sizes.includes(label)?sizes.indexOf(label)-3:0,crowd:Math.min(30,crowd),light:0,wind:0};
@@ -72,9 +73,9 @@ export function applyCombatOptions(actor,check,options,context={}) {
   if(!options||check._combatOptionsApplied)return check;
   const p=combatProfile(actor,check,options,context),ranged=check.mode==='FK'?rangedModifiers(p.ranged):[];
   let value=check.value;
-  if(p.halfValue)value=Math.round(value/2)+2;
-  if(p.attackValue&&Number.isFinite(check.counterValue))value=check.counterValue;
   let breakdown=check.breakdown;
+  if(p.halfValue)value=Math.round(value/2)+2;
+  if(p.attackValue&&Number.isFinite(check.counterValue)){value=check.counterValue;breakdown=check.counterBreakdown??[];}
   if(p.unarmedValue){const skill=actor.system.skills?.find(s=>/Handgemenge/i.test(s.name));if(skill){
     if(breakdown?.length===4){value+=skill.value-breakdown[0];breakdown=[skill.value,...breakdown.slice(1)];}
     else value=skill.value+stat(actor,check.mode==='PA'?'DEF':'OFF')+combatFocus(actor)*(check.mode==='PA'?-1:1)-(check.impairment??0)-(check.joints??0);

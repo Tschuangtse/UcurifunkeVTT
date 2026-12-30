@@ -91,6 +91,21 @@ test('a reload cannot fall below eight ticks even after continuous modifiers',as
   const {actor}=fixture();actor.token={getFlag:()=>[{kind:'continuous',permanent:true,changes:[{target:'actionTicks',mode:'add',value:-100,filterType:'actionId',filterValue:'reload'}]}]};
   await beginComplexAction(actor,{name:'Nachladen',duration:28,actionId:'reload'});assert.equal(getCombatantData(actor).ticks,8);assert.equal(getCombatantData(actor).complexAction,null);
 });
+test('casting at the end retains the final interval until its ticks have elapsed',async()=>{
+  const {actor,messages}=fixture();actor.actor={system:{skills:[{name:'Flim Flam',group:'Zauber'}]}};
+  const magic={id:'0123456789abcdef',skillName:'Flim Flam',group:'Zauber',initiator:'gm',status:'waiting',atStart:false};
+  assert.equal(await beginComplexAction(actor,{name:'Magie',duration:4,actionId:'magic',magic}),true);
+  assert.equal(getCombatantData(actor).ticks,4);assert.equal(getCombatantData(actor).complexAction.spent,4);
+  assert.equal(getCombatantData(actor).complexAction.magic.status,'waiting');assert.equal(messages.length,0);
+  await setTicks(actor,0);assert.equal(await advanceComplexAction(actor),false);assert.equal(getCombatantData(actor).complexAction.magic.status,'waiting');
+});
+test('spell control marks an immediate probe without completing the casting duration',async()=>{
+  const {actor}=fixture();actor.actor={system:{skills:[{name:'Ritus',group:'Riten'}]}};
+  const magic={id:'0123456789abcdef',skillName:'Ritus',group:'Riten',initiator:'gm',status:'waiting',atStart:true};
+  await beginComplexAction(actor,{name:'Magie',duration:12,actionId:'magic',magic});
+  assert.equal(getCombatantData(actor).complexAction.magic.status,'pending');assert.equal(getCombatantData(actor).complexAction.duration,12);
+  assert.equal(canAdvanceComplexAction(actor),true);
+});
 
 test("a full 32 tick action completes immediately when the last interval is committed", async () => {
   const { actor, other, combat, messages } = fixture({ started: true });

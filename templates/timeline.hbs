@@ -144,7 +144,7 @@
                 {{#if this.canManageComplexAction}}
                   <div class="tick-combat-card-actions tick-combat-complex-actions">
                     <button type="button" class="tick-combat-complex-advance" data-action="advanceComplexAction" data-id="{{this.id}}" {{#unless this.canAdvanceComplexAction}}disabled{{/unless}} title="{{@root.labels.advanceActionTip}}">
-                      <i class="fa-solid fa-forward-step"></i> {{@root.labels.advanceAction}}
+                      <i class="fa-solid fa-forward-step"></i> {{#if this.magicButton}}{{this.magicButton}}{{else}}{{@root.labels.advanceAction}}{{/if}}
                     </button>
                     <button type="button" data-action="cancelComplexAction" data-id="{{this.id}}" title="{{@root.labels.cancelAction}}" aria-label="{{@root.labels.cancelAction}}">
                       <i class="fa-solid fa-trash"></i>

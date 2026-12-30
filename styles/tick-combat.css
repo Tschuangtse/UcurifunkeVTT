@@ -181,6 +181,10 @@
 .tick-combat-complex-actions .tick-combat-complex-advance {
   flex: 1 1 0;
   white-space: normal;
+  height:auto;
+  min-height:2.9rem;
+  line-height:1.2;
+  padding:.4rem .3rem;
 }
 
 .tick-combat-complex-actions button[data-action="cancelComplexAction"] {

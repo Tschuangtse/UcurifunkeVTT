@@ -694,3 +694,11 @@ html[data-ucurifunke-design] .ucurifunke-object-sheet .window-content .ucurifunk
 .uq-keyword-editor summary { cursor:pointer; padding:.35rem 0; }
 .ucurifunke-dialog .uq-damage-components .form-group { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 42%); gap: 12px; align-items: center; margin-bottom: 12px; }
 .ucurifunke-dialog .uq-damage-components input { width: 100%; }
+.uq-magic-tabs { display:flex; gap:.5rem; margin-bottom:.75rem; }
+.uq-magic-tabs button { flex:1; }
+.uq-magic-tabs [aria-selected=true] { border-bottom:3px solid var(--uc-trim,currentColor); font-weight:bold; }
+.uq-magic-search { display:grid; gap:.35rem; margin-bottom:.6rem; }
+.uq-magic-picker [data-magic-panel] { max-height:16rem; overflow:auto; border:1px solid var(--uc-line,#888); padding:.5rem; border-radius:4px; }
+.uq-magic-choice,.uq-magic-control { display:flex; align-items:center; gap:.55rem; padding:.45rem; line-height:1.35; }
+.uq-magic-attributes { display:grid; gap:.6rem; }
+.uq-magic-attributes label { display:grid; grid-template-columns:6rem minmax(0,1fr); align-items:center; gap:.6rem; }

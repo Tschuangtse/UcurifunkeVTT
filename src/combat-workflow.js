@@ -184,10 +184,14 @@ function postResponse(actor, message, type, content, rolls = [],extra={}) {
     exchange: { type, attack: message.id, success: false,...(type==='defense'&&exchangeData(message)?.secretAttack?{hiddenComparisonPending:true}:{}),...extra } });
 }
 
-function defenseCheck(check,attack,mode){
-  const penalty=(attack.profile?.defensePenalty??0)+(mode==='parry'?attack.profile?.parryPenalty??0:0);
-  return penalty?{...check,value:check.value-penalty,penalties:[...(check.penalties??[]),['Gegnerisches Manöver',penalty]]}:check;
+export function defenseCheck(check,attack,mode){
+  if(!check)return check;
+  const general=attack.profile?.defensePenalty??0,finte=mode==='parry'?attack.profile?.parryPenalty??0:0,penalty=general+finte;
+  return penalty?{...check,value:check.value-penalty,...(Number.isFinite(check.counterValue)?{counterValue:check.counterValue-penalty}:{}),
+    penalties:[...(check.penalties??[]),...(general?[['Gegnerisches Manöver',general]]:[]),...(finte?[['Finte des Angreifers',finte]]:[])]}:check;
 }
+const defenseNotice=check=>(check.penalties??[]).filter(([name])=>['Gegnerisches Manöver','Finte des Angreifers'].includes(name))
+  .map(([name,value])=>`<p class="uq-defense-penalty">${escapeHtml(name)}: <strong>−${value}</strong> (bereits im Probenwert berücksichtigt)</p>`).join('');
 export async function respond(message, action) {
   const state = ensure(message, action);
   const { defender, attacker, attack, token } = state;
@@ -196,7 +200,7 @@ export async function respond(message, action) {
     if (!combatant) throw new Error("Für Ausweichen muss das Ziel am laufenden Tickkampf teilnehmen.");
     if (!game.users.activeGM && !game.user.isGM) throw new Error("Für Tickbuchungen muss eine Spielleitung verbunden sein.");
     const check = defenseCheck(dodgeCheck(defender,{ticks:getCombatantInfo(combatant).ticks}),attack,'dodge');
-    const options = await prepareRoll(check, dodgeFieldsFor(defender), { allowBlind: false, actor: defender });
+    const options = await prepareRoll(check, defenseNotice(check)+dodgeFieldsFor(defender), { allowBlind: false, actor: defender });
     if (!options) return;
     ensure(message, action);
     const situation = dodgeOptions(options.fields, getCombatantInfo(combatant).ticks);
@@ -258,7 +262,7 @@ export async function respond(message, action) {
   const combatant = reactionCombatant(token);
   const canBook = Boolean(combatant);
   const options = await prepareRoll({ ...checks[0], name: "Parade gegen Angriff auf " + token.name },
-    `<div class="form-group"><label for="ucurifunke-parry">Ausgerüstete Waffe</label>
+    `${defenseNotice(checks[0])}<div class="form-group"><label for="ucurifunke-parry">Ausgerüstete Waffe</label>
       <select id="ucurifunke-parry" name="parry">${choices}</select></div>
       <div class="form-group"><label>Ticks</label><input type="number" name="parryTicks" value="${checks[0].ticks ?? 4}" min="0" max="32" step="1" required></div>
       <label><input type="checkbox" name="defensiveManeuver"> Defensives Manöver?</label>`, {
@@ -274,7 +278,7 @@ export async function respond(message, action) {
           maneuver.addEventListener("change", adjust);
           select.addEventListener("change", () => { ticks.value = String(checks[Number(select.value)]?.ticks ?? 4); automatic = false; adjust(); });
         },
-        combat:{target:attacker?.token??attacker,attack,checks}});
+        combat:{target:state.sourceToken??attacker?.token??attacker,sourceToken:token,attack,checks}});
   if (!options) return;
   ensure(message, action);
   const selectedCheck = checks[Number(options.fields.parry)];
@@ -283,10 +287,10 @@ export async function respond(message, action) {
   if(!selectedWeapon?.system.carried||selectedWeapon.system.assignedCarrier)throw new Error("Die gewählte Waffe ist nicht mehr ausgerüstet.");
   const check={...selectedCheck,...(combatant?{reactionTicks:getCombatantInfo(combatant).ticks}:{})};
   const maneuver = [true, 1, "1", "true", "on"].includes(options.fields.defensiveManeuver)||Boolean(options.combat?.selected.length);
-  const adjusted = applyConditionEffects(defender, applyCombatOptions(defender,{ ...check, maneuver },options.combat,{target:attacker?.token??attacker,attack}), options.conditionSituation);
+  const adjusted = applyConditionEffects(defender, applyCombatOptions(defender,{ ...check, maneuver },options.combat,{target:state.sourceToken??attacker?.token??attacker,attack}), options.conditionSituation);
   const book = canBook;
   const enteredTicks = Number(options.fields.parryTicks);
-  const ticks = combatProfile(defender,check,options.combat,{baseTicks:enteredTicks,target:attacker?.token??attacker,attack})?.ticks??enteredTicks;
+  const ticks = combatProfile(defender,check,options.combat,{baseTicks:enteredTicks,target:state.sourceToken??attacker?.token??attacker,attack})?.ticks??enteredTicks;
   if (!Number.isInteger(ticks) || ticks < 0 || ticks > 1000000) throw new Error("Ungültige Tickkosten für diese Parade.");
   let booked;
   if (book) {
@@ -323,8 +327,8 @@ function addActions(message, html) {
     status.textContent = `Abwehr für ${state.token.name} ausstehend.`;
     group.append(status);
     if (canOfferDefense(state)) {
-      const reopen = document.createElement("a");
-      reopen.href = "#"; reopen.className = "uq-defense-reopen";
+      const reopen = document.createElement("button");
+      reopen.type = "button"; reopen.className = "uq-defense-reopen";
       reopen.textContent = "Abwehrdialog für " + state.token.name + " öffnen";
       reopen.addEventListener("click", event => { event.preventDefault(); void offerDefense(message); });
       group.append(reopen);

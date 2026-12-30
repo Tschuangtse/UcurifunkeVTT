@@ -47,8 +47,9 @@ function renderSkill(check, dice, net) {
 function renderCombat(check, dice, modifiers, confirmation) {
   const { weapon, technique, breakdown = [], impairment = 0, joints = 0, mode } = check;
   const target = check.value + modifiers.bonus - modifiers.penalty;
-  const labels = [check.title ? "Ausweichwert" : "Fertigkeitswert", check.title ? null : { AT: "Offensive Basis", PA: "Defensive Basis", FK: "Fernkampf-Basis" }[mode],
-    { AT: "Offensiver Fokus", PA: "Defensiver Fokus" }[mode], weapon ? "Waffenmodifikator" : "Bonus"];
+  const basisMode=check.combatProfile?.attackValue?'AT':mode;
+  const labels = [check.title ? "Ausweichwert" : "Fertigkeitswert", check.title ? null : { AT: "Offensive Basis", PA: "Defensive Basis", FK: "Fernkampf-Basis" }[basisMode],
+    { AT: "Offensiver Fokus", PA: "Defensiver Fokus" }[basisMode], weapon ? "Waffenmodifikator" : "Bonus"];
   const rows = breakdown.length === 4
     ? breakdown.flatMap((value, index) => labels[index] ? [[labels[index], value]] : [])
     : [[check.attackName ? "Hinterlegter Probenwert" : "Basiswert inkl. Waffe",

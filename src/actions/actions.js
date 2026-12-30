@@ -26,6 +26,7 @@ export const CATEGORIES = [
     { id: "pull-back", kind: "action", name: "Zurückreißen", ticks: 8, hint: "8 Ticks für den Anwender. Die 4 Ticks des Ziels werden separat verbucht." }
   ] },
   { id: "tactical", label: "Taktisch", title: "Taktische Handlungen", icon: "fa-solid fa-chess", actions: [
+    { id: "magic", kind: "action", name: "Magie wirken", ticks: null, hint: "Magische Fähigkeit und Wirkdauer wählen." },
     { id: "coordinate", kind: "action", name: "Absprache", ticks: 4 },
     { id: "cover", kind: "action", name: "Deckung nehmen", ticks: 4 },
     { id: "skill", kind: "action", name: "Fertigkeit nutzen", ticks: null, hint: "Dauer der Fertigkeit, des Zaubers oder Wunders; sonst 8 Ticks." },

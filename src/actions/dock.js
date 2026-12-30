@@ -155,6 +155,10 @@ export class ActionDock {
       const attackAction=['melee','ranged','opportunity','approach'].includes(id);
       const targetChoice=attackAction?await requireAttackTargets(actor):null;
       if(attackAction&&!targetChoice)return;
+      if(id==='magic'){
+        await(await import('../magic-action.js')).startMagicAction(selection.combatant);
+        this.collapse();return;
+      }
       if (id === "stance") {
         if (!actor?.isOwner) throw new Error(OWNERSHIP_ERROR);
         const focus = await this.focusPrompt(actor, selection.token.name);

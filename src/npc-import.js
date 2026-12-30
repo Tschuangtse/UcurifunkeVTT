@@ -1,4 +1,5 @@
 import { retinueSource, syncRetinue } from "./retinue.js";
+import { castingTicks,magicTab } from './magic-rules.js';
 
 const PRIMARY = ["MU", "KL", "IN", "CH", "FF", "GE", "KO", "KK"];
 const GRADES = ["Amateur", "Lehrling", "Geselle", "Meister", "Legende"];
@@ -43,7 +44,8 @@ export function convertNpc(source) {
   const d = code => derived.find(row => row.key === code)?.value ?? 0;
   const focus = num(npc.Focus);
   const skill = (row, group, value, attributes = [], rollable = false, description = row.Notes) =>
-    ({ name: row.Name, group, value, attributes, rollable, rollName: row.Name, description: description ?? "" });
+    ({ name: row.Name, group, value, attributes, rollable, rollName: row.Name, description: description ?? "",
+      ...(magicTab(group)?{castingHasCheck:row.HasCheck!==false,castingTicks:castingTicks(row.ActivationDuration??row.CastingTicks),castingTimeText:String(row.ActivationDuration??row.CastingTicks??'')}: {}) });
   const techniques = npc.Techniques.map(row => skill(row, row.Type === "Ranged" ? "Fernkampf" : "Nahkampf", row.Value));
   const skills = [...techniques, ...npc.Abilities.map(row => skill(row, "Aufgabenbereiche", grade(row.Grade), [], true)),
     ...npc.Features.map(row => skill(row, "Merkmale", grade(row.Grade))),
@@ -53,7 +55,7 @@ export function convertNpc(source) {
         ? Math.max(0, ...npc.Features.filter(feature => split(row.Features).some(name => key(name) === key(feature.Name))).map(feature => grade(feature.Grade)))
         : grade(row.Grade);
       const valid = new Set(codes).size >= 2 && codes.every(code => PRIMARY.includes(code));
-      return skill(row, row.Kind === "Liturgie" ? "Liturgien" : row.Kind === "Ritual" ? "Rituale" : "Zauber", value,
+      return skill(row, row.Kind === "Liturgie" ? "Liturgien" : row.Kind === "Ritual" ? "Rituale" : row.Kind==='Ritus'?'Riten':"Zauber", value,
         valid ? codes.map(code => byKey.get(code)) : [], row.HasCheck !== false && value > 0 && valid,
         [row.Rules, row.Notes].filter(Boolean).join("\n"));
     })];

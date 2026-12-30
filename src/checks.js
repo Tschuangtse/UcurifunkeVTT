@@ -9,6 +9,7 @@ import { applyCombatPosture, combatPosture } from "./combat-posture.js";
 import { applyReactionPenalty, assertCheckTurn } from "./combat-reactions.js";
 import { hasCombatOptions, combatOptionFields, bindCombatOptions, readCombatOptions, applyCombatOptions } from "./combat-options.js";
 import { requireAttackTargets } from "./combat-targeting.js";
+import { crowdParticipant } from './ranged-crowd.js';
 
 export function evaluateCheck(check, dice, modifier = 0, confirmation) {
   const target = check.value + modifier;
@@ -54,7 +55,7 @@ export function weaponCheck(actor, weapon, mode) {
     const original = (mode === "PA" ? actor.system.defensiveFocus : actor.system.offensiveFocus) ?? 0;
     const focus = mode === "FK" ? 0 : focusModifier(actor, mode, original) - original;
     return { kind: "combat", name: mode + " · " + weapon.name, mode, weaponId:weapon.id,
-    ...(mode==='PA'?{counterValue:weaponCheck(actor,weapon,'AT')?.value}:{}),
+    ...(mode==='PA'?{counterValue:weaponCheck(actor,weapon,'AT')?.value,counterBreakdown:weaponCheck(actor,weapon,'AT')?.breakdown}:{}),
     attackName: weapon.name, value: base + focus, focusDelta: focus,
     ticks };
   }
@@ -66,7 +67,7 @@ export function weaponCheck(actor, weapon, mode) {
   const delta = mode === "FK" ? 0 : focus - original;
   const breakdown = imported?.length === 4 ? [imported[0], imported[1] + effectDelta, focus, imported[3]] : imported;
   return { kind: "combat", name: mode + " · " + weapon.name, mode, weapon: weapon.name, weaponId:weapon.id,
-    ...(mode==='PA'?{counterValue:weaponCheck(actor,weapon,'AT')?.value}:{}),
+    ...(mode==='PA'?{counterValue:weaponCheck(actor,weapon,'AT')?.value,counterBreakdown:weaponCheck(actor,weapon,'AT')?.breakdown}:{}),
     technique: data.technique, breakdown, focusDelta: breakdown?.length === 4 ? 0 : delta,
     impairment, joints, ticks, value: base + delta - impairment - joints };
 }
@@ -235,7 +236,7 @@ export async function postRoll(actor, check, modifiers = {}, speaker) {
     if(profile.selected.some(m=>m.id==='warnschuss')&&result.quality>=-4){
       profile.noDamage=false;check={...check,combatProfile:profile,resultLabel:'Unbeabsichtigter Treffer',misfire:'Der Warnschuss trifft unbeabsichtigt.',exchange:{...check.exchange,misfireHit:true,damage:check.exchange.normalDamage??check.exchange.damage,damageParts:undefined,profile}};result={...result,success:true};
     }else if(profile.ranged?.crowd>0&&result.quality+2*profile.ranged.crowd>=0&&check.exchange.crowdTargets?.length){
-      const candidates=check.exchange.crowdTargets,selection=await new Roll('1d'+candidates.length).evaluate(),uuid=candidates[selection.total-1],target=foundry.utils.fromUuidSync(uuid);
+      const candidates=check.exchange.crowdTargets.filter(uuid=>crowdParticipant(foundry.utils.fromUuidSync(uuid))),selection=candidates.length?await new Roll('1d'+candidates.length).evaluate():null,uuid=selection&&candidates[selection.total-1],target=uuid&&foundry.utils.fromUuidSync(uuid);
       if(target){check={...check,targetName:target.name,resultLabel:'Unbeabsichtigter Treffer',misfire:'Der Schuss verfehlt das vorgesehene Ziel und trifft stattdessen '+target.name+'.',exchange:{...check.exchange,misfireHit:true,originalTarget:check.exchange.target,target:uuid}};result={...result,success:true};}
     }
   }
@@ -243,7 +244,7 @@ export async function postRoll(actor, check, modifiers = {}, speaker) {
   const rolls = confirmation ? [roll, confirmation] : [roll];
   return postDiceMessage(content, rolls, {
     actor, speaker, mode: modifiers.blind ? "blind" : modifiers.mode,
-    hiddenSubject: check.name, exchange: check.exchange && { ...check.exchange, ...(check.combatProfile?{profile:check.combatProfile}:{}), quality: result.quality, success: result.success, critical:result.critical, fumble:result.fumble }
+    hiddenSubject: check.name, magicCast:check.magicCast, exchange: check.exchange && { ...check.exchange, ...(check.combatProfile?{profile:check.combatProfile}:{}), quality: result.quality, success: result.success, critical:result.critical, fumble:result.fumble }
   });
 }
 

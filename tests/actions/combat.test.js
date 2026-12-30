@@ -58,8 +58,8 @@ function fixture() {
 }
 
 test("complete four-category catalogue and exact fixed rule costs", () => {
-  assert.deepEqual(CATEGORIES.map(category => category.actions.length), [6, 4, 6, 10]);
-  assert.equal(ACTIONS.size, 26);
+  assert.deepEqual(CATEGORIES.map(category => category.actions.length), [6, 4, 6, 11]);
+  assert.equal(ACTIONS.size, 27);
   assert.equal(ACTIONS.get("parry").ticks, 4);
   assert.equal(ACTIONS.has("parry-maneuver"), false);
   assert.equal(ACTIONS.get("stand").ticks, 4);

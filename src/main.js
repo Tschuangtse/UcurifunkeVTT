@@ -25,6 +25,7 @@ import "./damage-workflow.js";
 import "./combat-resolution.js";
 import "./hidden-combat.js";
 import "./target-completion.js";
+import "./magic-action.js";
 import "./maneuver-followups.js";
 import "./maneuver-decisions.js";
 import { UcurifunkeActor } from "./actor.js";

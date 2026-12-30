@@ -1,7 +1,7 @@
 import { rollSoundsEnabled } from "./gui-preferences.js";
 import { requestAutomation } from './automation-queue.js';
 
-export function postDiceMessage(content, rolls, { actor, speaker, mode, hiddenSubject, exchange } = {}) {
+export function postDiceMessage(content, rolls, { actor, speaker, mode, hiddenSubject, exchange,magicCast } = {}) {
   const ChatMessage = foundry.documents.ChatMessage;
   const message = {
     speaker: speaker ?? ChatMessage.getSpeaker(actor ? { actor } : {}),
@@ -32,5 +32,6 @@ export function postDiceMessage(content, rolls, { actor, speaker, mode, hiddenSu
       return ChatMessage.create(data, { keepId: true });
     }
   }
+  if(magicCast){data.flags??={};data.flags.ucurifunke??={};data.flags.ucurifunke.magicCast=magicCast;data._id='MP'+magicCast.id.slice(0,14);return ChatMessage.create(data,{keepId:true});}
   return ChatMessage.create(data);
 }
