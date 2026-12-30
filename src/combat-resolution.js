@@ -6,7 +6,8 @@ import { combatOutcome, stat } from './maneuver-rules.js';
 import { conditionRows } from './conditions.js';
 import { combatForToken } from './combat-scene.js';
 import { escapeHtml as esc } from './check-card.js';
-import { maneuverDamage } from './combat-attack.js';
+import { maneuverDamage, attackDamageParts } from './combat-attack.js';
+import { weaponDamage } from './weapon-damage.js';
 import { planMovement } from './maneuver-decisions.js';
 import { hiddenAttackData } from './hidden-combat.js';
 
@@ -100,7 +101,7 @@ function offerCounter(message){
     const weapon=defender&&combatWeapon(defender,e.weaponId);
     const bonus=e.profile.names?.includes('Auflaufen lassen')?Math.round(stat(actor,'GS')/2):e.profile.names?.includes('Windmühle')?Math.round((a.profile?.penalty??0)/2):0;
     if(source&&weapon)void postDiceMessage(`<article class="ucurifunke-check-card"><header>Gegenangriff · ${esc(defender.name)}</header><p>${esc(e.profile.names.join(', '))}</p></article>`,[],{actor:defender,
-      exchange:{type:'attack',mode:'AT',success:true,quality:e.quality,automatic:true,successOnly:true,target:source.uuid,attacker:defender.uuid,attackerToken:a.target,weaponId:weapon.id,damage:maneuverDamage(weapon.system.damage,{...e.profile,damageAdd:(e.profile.damageAdd??0)+bonus}),counterOf:original.id,
+      exchange:{type:'attack',mode:'AT',success:true,quality:e.quality,automatic:true,successOnly:true,target:source.uuid,attacker:defender.uuid,attackerToken:a.target,weaponId:weapon.id,damage:maneuverDamage(weaponDamage(defender,weapon),{...e.profile,damageAdd:(e.profile.damageAdd??0)+bonus}),damageParts:attackDamageParts(defender,weapon,{...e.profile,damageAdd:(e.profile.damageAdd??0)+bonus}),counterOf:original.id,
         profile:{...e.profile,counter:false,noDamage:false}}});
   }
 }

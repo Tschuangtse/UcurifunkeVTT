@@ -30,7 +30,7 @@ Schließen führt keine Abwehr aus. Der Zielbesitzer kann den Dialog über den a
 
 ## Angriff und Manöver ab 0.1.83
 
-Nahkampf-, Fernkampf- und Gelegenheitsangriffe aus der Handlungsleiste benötigen ein Ziel. Ein bereits markiertes Ziel wird übernommen; ansonsten erklärt die Zielauswahl das Markieren mit **T** über dem Ziel-Token. **Angriff gegen mehrere Ziele** erlaubt zusätzliche Ziele nur für die aktuelle Handlung. Die Markierungen bleiben nach der Abwicklung bestehen. Auch Waffen- und Kampftechnikangriffe vom Bogen verwenden diese Zielauswahl.
+Nahkampf-, Fernkampf- und Gelegenheitsangriffe aus der Handlungsleiste benötigen ein Ziel. Ein bereits markiertes Ziel wird übernommen; ansonsten öffnet sich die Zielauswahl. **Angriff gegen mehrere Ziele** erlaubt zusätzliche Ziele nur für die aktuelle Handlung. Auch Waffen- und Kampftechnikangriffe vom Bogen verwenden diese Zielauswahl. Die Bedienung und das Aufheben der Markierungen sind ab 0.1.85 unten beschrieben.
 
 Nach einem fehlgeschlagenen Angriff meldet die Chatkarte ausdrücklich, dass er verfehlt hat. Nach einem gelungenen Nahkampfangriff entscheidet der Zielbesitzer über Parade, Ausweichen oder Verzicht; ohne Spieler-Owner übernimmt die SL. Ausweichen zeigt Grundwert und BE getrennt. Bei einem Treffer öffnet sich der Schadenswurf beim Angreifer und danach die Übernahme beim Zielbesitzer. Geschlossene automatische Schadensübernahmen lassen sich über die Chatkarte fortsetzen; LE und Schadenshistorie ändern sich erst bei Bestätigung und nur einmal. Das bisherige manuelle **Schaden hinzufügen** bleibt für ältere bzw. ungezielte Karten verfügbar.
 
@@ -53,6 +53,16 @@ Angriffs- und Paradedialoge behalten ihren ursprünglichen Token auch dann, wenn
 Verdeckte Angriffe durchlaufen denselben automatischen Ablauf wie offene: Zielbesitzer wählen die Abwehr, anschließend folgen gegebenenfalls Schadenswurf und Übernahme. Der private Angriffswurf bleibt in der verdeckten Originalkarte. Eine separate öffentliche Ablaufkarte enthält weder Angriffsqualität noch Würfelergebnis oder kritische Angriffsmarkierungen. Die zuständige SL vergleicht die Abwehr mit dem privaten Ergebnis; der Verteidiger sieht seine eigene Probe und den Ausgang des Vergleichs. Auch kritische Angriffe, kritische Paraden und Erfolgsproben im Fernkampf werden auf diesem Weg abgewickelt. Dazu muss eine SL verbunden sein.
 
 Schadenskarten zeigen bis zur Übernahme keinen vorläufigen Netto-Wert. Nach der Bestätigung erscheinen tatsächlich übernommene Trefferpunkte, Rüstschutz, Resistenz und Netto-Schaden. Korrigierte Eingaben des Zielbesitzers werden dabei übernommen. Die Folgebuttons für Befreiung, Loslassen und Schwitzkasten sind getrennt und besitzen Platz für lange Namen. Die Schwitzkasten-Fortsetzung normalisiert deutsche W6-Angaben vor der Würfelauswertung.
+
+## Zielauswahl und Schadensdialog ab 0.1.85
+
+**Ziel auswählen** erlaubt einen Linksklick auf einen sichtbaren Token, auch ohne Besitzrechte. Der Angreifer bleibt dabei kontrolliert. Bei Einzelzielen öffnet die Auswahl sofort den nächsten Dialog. **Angriff gegen mehrere Ziele** lässt weitere Token durch Linksklick markieren oder abwählen und benötigt anschließend **Ziele übernehmen**. Die Auswahl per **T** bleibt möglich. Beim Schließen wird die normale Klickbedienung wiederhergestellt.
+
+Unter **GUI Einstellungen → Szene → Zielauswahl beibehalten** kann jeder Benutzer das Beibehalten seiner Markierungen einschalten. Standardmäßig ist dies aus: Nach abgeschlossener Handlung werden deren Ziele abgewählt, auch wenn sie mit T markiert wurden. Im automatischen Angriff bleiben die Ziele bis zum Abschluss der Abwehr beziehungsweise Schadensübernahme erhalten. Mehrzielangriffe warten auf sämtliche Ziele; Gegenhalten wartet auf beide Schadensrichtungen. Eine pausierte Schadensübernahme gilt noch nicht als Abschluss.
+
+Die Paradeauswahl enthält ausschließlich vorhandene aktive Waffen des verteidigenden Tokens gemäß **Waffensets / Dabei**. Reine Kampftechniken und die automatisch erzeugte Option Unbewaffnet werden dort nicht mehr angeboten. Tatsächliche importierte oder manuell angelegte waffenlose Angriffe bleiben als aktive Waffeneinträge verwendbar. Die Tickbuchungs-Checkbox entfällt; eine im laufenden Kampf ausgeführte Parade bucht ihre Kosten immer.
+
+Der Schadensdialog trennt **Grundschaden**, **TP/KK- bzw. TP/GE-Bonus** und **Sonstige Modifikatoren**. Eine Wuchtschlagansage von 2 erscheint beispielsweise als +2 bei den sonstigen Modifikatoren und verändert nicht die Waffengrundformel. Beide Bonusfelder erlauben ganze positive und negative Zahlen. Bereits als Gesamtschaden gespeicherte ältere NSC-/Gefolgewerte werden nicht nochmals um einen Attributbonus erhöht. Besondere Manöver mit festem, minimalem oder maximalem Schaden behalten ihre bisherige Schadensvorgabe. Bestehende Chatkarten bleiben verwendbar.
 
 ## Pedipalpus-Eigenschaften und Migration
 

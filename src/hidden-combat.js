@@ -14,7 +14,7 @@ export function hiddenAttackData(message) {
 
 export function publicHiddenAttack(e,secretUuid) {
   const data={};
-  for(const key of ['type','mode','action','target','attacker','attackerToken','damage','normalDamage','weaponId','automatic','successOnly','initiator','profile','defenseDialog','batch','part','parts'])if(e[key]!==undefined)data[key]=e[key];
+  for(const key of ['type','mode','action','target','attacker','attackerToken','damage','normalDamage','damageParts','weaponId','automatic','successOnly','initiator','profile','defenseDialog','batch','part','parts'])if(e[key]!==undefined)data[key]=e[key];
   data.secretAttack=secretUuid;data.success=Boolean(e.success&&!e.fumble);
   if(e.successOnly)data.hiddenResolution={resolved:true,hit:data.success,rule:{scale:data.success?1:0}};
   return data;

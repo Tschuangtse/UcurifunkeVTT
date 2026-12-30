@@ -14,7 +14,7 @@ import { viewedCombat } from "../combat-scene.js";
 import { actionRuleError } from "../combat-rules.js";
 import { physicalProbe, physicalFields, readPhysical, sizeDifference } from "../action-probes.js";
 import { actionDockAlwaysVisible } from "../gui-preferences.js";
-import { requireAttackTargets } from '../combat-targeting.js';
+import { requireAttackTargets, releaseActionTargets } from '../combat-targeting.js';
 import { attackTicks, postAttackSequence } from '../combat-attack.js';
 import { applyCombatOptions } from '../combat-options.js';
 import { effectiveActor } from '../effect-values.js';
@@ -164,6 +164,7 @@ export class ActionDock {
         await this.applyTicks(selection, action.ticks, { game: this.getGame(), canvas: this.getCanvas(), actionId: id });
         await character.update({ "system.combatFocus": focus });
         if (character !== actor) await actor.update({ "system.combatFocus": focus });
+        releaseActionTargets();
         this.collapse();
         return;
       }
@@ -225,6 +226,7 @@ export class ActionDock {
           : linkAttack(actor, prepared, target, weaponDamage(actor, weapon), booked ?? ticks);
         await postRoll(actor, linked, modifiers);
       }
+      releaseActionTargets();
       this.collapse();
     } catch (error) {
       console.error(`${MODULE_ID} | Handlung fehlgeschlagen`, error);

@@ -686,3 +686,5 @@ html[data-ucurifunke-design] .ucurifunke-object-sheet .window-content .ucurifunk
 .uq-keyword-edit-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1.5fr) auto 2rem; gap:.5rem; border-top:1px solid var(--uc-line,#8888); padding-top:.5rem; margin-top:.5rem; }
 .uq-keyword-edit-row .uq-manual-wide { grid-column:1/-1; }
 .uq-keyword-editor summary { cursor:pointer; padding:.35rem 0; }
+.ucurifunke-dialog .uq-damage-components .form-group { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 42%); gap: 12px; align-items: center; margin-bottom: 12px; }
+.ucurifunke-dialog .uq-damage-components input { width: 100%; }

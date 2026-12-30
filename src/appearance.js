@@ -1,4 +1,4 @@
-import { FACING_DESIGNS, FACING_SCALES, facingPreferences, normalizeFacing, previewFacing, guiTabVisible, rollSoundsEnabled, actionDockAlwaysVisible, previewActionDock } from "./gui-preferences.js";
+import { FACING_DESIGNS, FACING_SCALES, facingPreferences, normalizeFacing, previewFacing, guiTabVisible, rollSoundsEnabled, actionDockAlwaysVisible, previewActionDock, retainTargetSelection } from "./gui-preferences.js";
 import { normalizeRanges, rangePreferences, previewRanges } from "./token-range-data.js";
 import { normalizeGridAppearance, gridAppearance, previewGridAppearance } from "./scene-grid-preferences.js";
 export const SYSTEM_DIALOG_CLASSES = ["ucurifunke-dialog"];
@@ -77,6 +77,9 @@ async function editGuiSettings() {
           <h3>Handlungsleiste</h3>
           ${checkbox("alwaysShowActionDock", "Handlungsleiste immer anzeigen", actionDockAlwaysVisible())}
           <p class="hint">Normalerweise wird die Handlungsleiste nur angezeigt, wenn ein Kampf begonnen wurde und die Zeitleiste geöffnet ist. Diese Option zeigt sie für deinen Benutzer dauerhaft an. Handlungen bleiben an die Voraussetzungen des laufenden Kampfes gebunden.</p>
+          <h3>Zielauswahl</h3>
+          ${checkbox("retainTargetSelection", "Zielauswahl beibehalten", retainTargetSelection())}
+          <p class="hint">Standardmäßig werden Ziele nach Abschluss einer Handlung abgewählt, auch bei Auswahl mit T. Aktivieren, um deine Zielmarkierungen beizubehalten.</p>
           <h3>Rasterdarstellung</h3>
           ${checkbox("gridEnabled", "Persönliche Rasterdarstellung aktivieren", grid.enabled)}
           <p class="hint">Farbe und Transparenz gelten nur für dich auf allen Szenen. Ohne persönliche Darstellung werden die Vorgaben der jeweiligen Szene verwendet. Rastergröße und Spielregeln bleiben unverändert.</p>
@@ -144,6 +147,7 @@ async function editGuiSettings() {
       "flags.ucurifunke.guiShowMagic":checked(result.showMagic),
       "flags.ucurifunke.guiShowClerical":checked(result.showClerical),
       "flags.ucurifunke.alwaysShowActionDock":checked(result.alwaysShowActionDock),
+      "flags.ucurifunke.retainTargetSelection":checked(result.retainTargetSelection),
       "flags.ucurifunke.facingPreferences":normalizeFacing({design:result.facingDesign,scale:result.facingScale,distance:result.facingDistance}),
       "flags.ucurifunke.rangePreferences":normalizeRanges({enabled:checked(result.rangeEnabled),color:result.rangeColor,fontSize:result.rangeFontSize,transparency:result.rangeTransparency}),
       "flags.ucurifunke.gridAppearance":normalizeGridAppearance({enabled:checked(result.gridEnabled),color:result.gridColor??grid.color,transparency:result.gridTransparency??grid.transparency})

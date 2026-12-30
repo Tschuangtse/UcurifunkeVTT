@@ -233,7 +233,7 @@ export async function postRoll(actor, check, modifiers = {}, speaker) {
   if(check.mode==='FK'&&check.exchange&&check.combatProfile&&!result.success&&!result.fumble){
     const profile={...check.combatProfile};
     if(profile.selected.some(m=>m.id==='warnschuss')&&result.quality>=-4){
-      profile.noDamage=false;check={...check,combatProfile:profile,resultLabel:'Unbeabsichtigter Treffer',misfire:'Der Warnschuss trifft unbeabsichtigt.',exchange:{...check.exchange,misfireHit:true,damage:check.exchange.normalDamage??check.exchange.damage,profile}};result={...result,success:true};
+      profile.noDamage=false;check={...check,combatProfile:profile,resultLabel:'Unbeabsichtigter Treffer',misfire:'Der Warnschuss trifft unbeabsichtigt.',exchange:{...check.exchange,misfireHit:true,damage:check.exchange.normalDamage??check.exchange.damage,damageParts:undefined,profile}};result={...result,success:true};
     }else if(profile.ranged?.crowd>0&&result.quality+2*profile.ranged.crowd>=0&&check.exchange.crowdTargets?.length){
       const candidates=check.exchange.crowdTargets,selection=await new Roll('1d'+candidates.length).evaluate(),uuid=candidates[selection.total-1],target=foundry.utils.fromUuidSync(uuid);
       if(target){check={...check,targetName:target.name,resultLabel:'Unbeabsichtigter Treffer',misfire:'Der Schuss verfehlt das vorgesehene Ziel und trifft stattdessen '+target.name+'.',exchange:{...check.exchange,misfireHit:true,originalTarget:check.exchange.target,target:uuid}};result={...result,success:true};}
