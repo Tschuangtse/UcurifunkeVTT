@@ -2,7 +2,7 @@ import { unarmedWeapon } from '../unarmed.js';
 import { actionTickCost } from "../effect-values.js";
 import { SYSTEM_DIALOG_CLASSES } from "../appearance.js";
 import { VARIABLE_COST, parseCost } from "./actions.js";
-import { effectiveTicks, tickOverridePatch, weaponTickFields } from "../weapon-ticks.js";
+import { effectiveTicks, tickOverridePatch, weaponTickFields, reloadTimes } from "../weapon-ticks.js";
 
 export function weaponChoices(action, items = [], actor) {
   const virtual=unarmedWeapon(actor);
@@ -10,7 +10,7 @@ export function weaponChoices(action, items = [], actor) {
     if (item.type !== "weapon" || !item.system.carried) return [];
     const { group, attack, parry } = item.system;
     const melee = group !== "Fernkampf";
-    const fields = Object.fromEntries(weaponTickFields(item).map(field => [field.action, field.source]));
+    const fields = Object.fromEntries(weaponTickFields(item,actor).map(field => [field.action, field.source]));
     const speed = effectiveTicks(actor, "melee", item.id, fields.melee);
     const parryTicks = effectiveTicks(actor, "parry", item.id, fields.parry);
     const costs = {
@@ -25,8 +25,8 @@ export function weaponChoices(action, items = [], actor) {
       "parry-maneuver": melee && Number.isInteger(parry) ? parryTicks + 4 : null
     };
     const cost = costs[action.id];
-    return Number.isInteger(cost) && cost >= VARIABLE_COST.min && cost <= VARIABLE_COST.max
-      ? [{ id: item.id, name: item.name, ticks: cost }] : [];
+    return Number.isInteger(cost) && cost >= (action.id==='reload'?8:VARIABLE_COST.min) && cost <= (action.id==='reload'?1000000:VARIABLE_COST.max)
+      ? [{ id: item.id, name: item.name, ticks: cost, ...(action.id==='reload'?{base:reloadTimes(actor,item)?.base}:{}) }] : [];
   });
 }
 
@@ -41,7 +41,7 @@ export async function requestCost(action, selection) {
   const hint = document.createElement("p");
   hint.textContent = action.hint ?? "Gesamtkosten der Handlung in Ticks eingeben.";
   const label = document.createElement("label");
-  label.textContent = "Ticks";
+  label.textContent = action.id==='reload'?"Effektive Ladezeit":"Ticks";
   const input = document.createElement("input");
   const initialCost = String(action.ticks ?? VARIABLE_COST.default);
   Object.assign(input, {
@@ -49,12 +49,14 @@ export async function requestCost(action, selection) {
     step: "1", defaultValue: initialCost, value: initialCost, required: true, autofocus: true
   });
   input.setAttribute("aria-label", "Tickkosten");
+  if(action.id==='reload'){input.min='8';input.max='1000000';}
   input.id = "uqca-action-ticks";
   label.htmlFor = input.id;
   fields.append(actor, hint);
   const owner = selection.combatant.actor;
   const overrides = owner?.getFlag?.("ucurifunke", "actionTickOverrides")?.[action.id] ?? {};
   const choices = weaponChoices(action, owner?.items, owner);
+  if(action.id==='reload'&&!choices.length)throw Error('Keine getragene Fernkampfwaffe mit Ladezeit vorhanden.');
   if (action.id === "retreat") choices.push({ id: "dodge", name: "Ausweichen", ticks: 8 });
   if (choices.length) {
     const weaponLabel = document.createElement("label");
@@ -65,7 +67,7 @@ export async function requestCost(action, selection) {
     const manual = document.createElement("option");
     manual.value = "";
     manual.textContent = "Ohne Waffenauswahl";
-    select.append(manual);
+    if(action.id!=='reload')select.append(manual);
     for (const weapon of choices) {
       const option = document.createElement("option");
       option.value = weapon.id;
@@ -82,6 +84,9 @@ export async function requestCost(action, selection) {
   const row = document.createElement("div");
   row.className = "uqca-tick-field";
   row.append(label, input, reset);
+  if(action.id==='reload'){
+    const base=document.createElement('p');base.dataset.baseReload='';fields.append(base);
+  }
   fields.append(row);
   if (action.id === "parry") {
     const maneuver = document.createElement("label");
@@ -106,14 +111,14 @@ export async function requestCost(action, selection) {
     modal: true,
     rejectClose: false,
     ok: {
-      label: "Ticks hinzufügen",
+      label: action.id==='reload'?"Nachladen beginnen":"Ticks hinzufügen",
       callback: (_event, button) => {
         const { elements } = button.form;
         const weaponId = elements.namedItem("weapon")?.value;
         const weapon = choices.find(choice => choice.id === weaponId);
         const field = elements.namedItem("ticks");
         if (!field.reportValidity()) throw new Error("Bitte eine ganze Tickzahl von 0 bis 32 eingeben.");
-        const ticks = parseCost(field.value);
+        const ticks = parseCost(field.value,action.id==='reload'?{min:8,max:1000000}:{});
         const maneuver = elements.namedItem("defensiveManeuver")?.checked ?? false;
         const autoManeuver = maneuver && field.dataset.autoManeuver === "true";
         const extra = action.id === "parry" ? { maneuver, autoManeuver } : {};
@@ -150,6 +155,7 @@ export async function requestCost(action, selection) {
       };
       const updateCost = () => {
         field.value = drafts.get(key()) ?? String(overrides[key()] ?? source());
+        const base=dialog.element.querySelector('[data-base-reload]');if(base)base.textContent=`Grundladezeit: ${selected()?.base??0} Ticks`;
         delete field.dataset.autoManeuver;
         adjustManeuver();
         updatePreview();
@@ -165,7 +171,7 @@ export async function requestCost(action, selection) {
         catch (error) { ui.notifications.error(error.message); }
       });
       if (select) {
-        select.value = remembered === "" || choices.some(choice => choice.id === remembered) ? remembered : choices[0].id;
+        select.value = action.id!=='reload'&&remembered === "" || choices.some(choice => choice.id === remembered) ? remembered : choices[0].id;
         select.addEventListener("change", updateCost);
       }
       updateCost();

@@ -16,6 +16,7 @@ import { physicalProbe, physicalFields, readPhysical, sizeDifference } from "../
 import { actionDockAlwaysVisible } from "../gui-preferences.js";
 import { requireAttackTargets, releaseActionTargets } from '../combat-targeting.js';
 import { attackTicks, postAttackSequence } from '../combat-attack.js';
+import { beginComplexAction } from '../tick/complexAction.js';
 import { applyCombatOptions } from '../combat-options.js';
 import { effectiveActor } from '../effect-values.js';
 
@@ -151,7 +152,7 @@ export class ActionDock {
       const weaponAction = ["melee", "opportunity", "ranged", "parry", "approach", "retreat", "intervene"].includes(id);
       const actor = effectiveActor(selection.combatant.actor,selection.token.document);
       assertPostureAction(actor, id);
-      const attackAction=['melee','ranged','opportunity'].includes(id);
+      const attackAction=['melee','ranged','opportunity','approach'].includes(id);
       const targetChoice=attackAction?await requireAttackTargets(actor):null;
       if(attackAction&&!targetChoice)return;
       if (id === "stance") {
@@ -171,6 +172,15 @@ export class ActionDock {
       const cost = action.ticks === null || ["parry", "retreat", "intervene"].includes(id) || ((weaponAction || id === "reload") && actor?.items?.some(item => item.type === "weapon"))
         ? await this.costPrompt(action, selection) : action.ticks;
       if (cost === null || cost === undefined) return;
+      if(id==='reload'){
+        const weapon=actor.items.get(cost.weaponId);
+        if(weapon?.system.group!=='Fernkampf'||!weapon.system.carried)throw Error('Bitte eine getragene Fernkampfwaffe wählen.');
+        const duration=parseCost(cost.ticks,{min:8,max:1000000});
+        assertActionReference(selection,this.getGame(),this.getCanvas());
+        if(!await beginComplexAction(selection.combatant,{name:'Nachladen · '+weapon.name,duration,actionId:'reload'}))throw Error('Nachladen konnte nicht begonnen werden. Bitte Zug und laufende Handlung prüfen.');
+        await saveTickOverride(actor,id,weapon.id,duration,cost.importedTicks);
+        releaseActionTargets();this.collapse();return;
+      }
       const mode = id === "ranged" ? "FK" : ["parry", "retreat", "intervene"].includes(id) ? "PA" : "AT";
       const weapon = weaponAction && cost.weaponId ? combatWeapon(actor,cost.weaponId) : null;
       let check = id === "dodge" && actor ? dodgeCheck(actor, { ticks: getCombatantInfo(selection.combatant).ticks })
@@ -190,7 +200,7 @@ export class ActionDock {
       if (["approach", "retreat", "intervene"].includes(id)) check = { ...check, actionLabel: action.name, actionId: id };
       const intervention = id === "intervene" && target && [...game.messages].reverse().find(message => {
         const exchange = message.getFlag("ucurifunke", "exchange");
-        return exchange?.type === "attack" && exchange.success && exchange.target === target.uuid && !message.blind && !message.whisper.length
+        return exchange?.type === "attack" && exchange.action!=='approach' && exchange.success && exchange.target === target.uuid && !message.blind && !message.whisper.length
           && !game.messages.some(other => other.getFlag("ucurifunke", "exchange")?.type === "damage" && other.getFlag("ucurifunke", "exchange")?.attack === message.id);
       });
       const extraFields = id === "dodge" ? dodgeFieldsFor(actor) : id === "ram" ? physicalFields(actor, check, sizeDifference(actor, targetDocument.actor))
@@ -209,7 +219,7 @@ export class ActionDock {
         check = { ...check, opposedQuality: quality };
       }
       if(attackAction&&!check)throw Error('Bitte eine Waffe mit gültigem Angriffswert wählen.');
-      if(attackAction&&(!modifiers.combat?.targetUuids.length||!modifiers.combat.multiple&&modifiers.combat.targetUuids.length!==1))throw Error('Bitte genau ein Ziel oder einen Angriff gegen mehrere Ziele wählen.');
+      if(attackAction){const chosen=modifiers.combat?.targetUuids??targetChoice.targets.map(t=>t.uuid);if(!chosen.length||!(modifiers.combat?.multiple??targetChoice.multiple)&&chosen.length!==1)throw Error('Bitte genau ein Ziel oder einen Angriff gegen mehrere Ziele wählen.');}
       if(check?.reactive)check={...check,reactionTicks:getCombatantInfo(selection.combatant).ticks};
       const adjusted = check && applyConditionEffects(actor, applyCombatOptions(actor,check,modifiers.combat,{target:targetDocument}), modifiers.conditionSituation);
       if (intervention && game.messages.some(m => { const e=m.getFlag("ucurifunke","exchange"); return e?.type==="intervention"&&e.attack===intervention.id&&e.responder===selection.token.id; })) throw new Error("Dieser Akteur hat auf diesen Angriff bereits mit Dazwischengehen reagiert.");

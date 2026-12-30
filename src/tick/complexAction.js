@@ -51,22 +51,27 @@ export function getSelectedCombatant() {
     && combatant.sceneId === token.document?.parent?.id) ?? null;
 }
 
-async function performComplexAction(combatant, operation, { name, duration } = {}) {
+async function performComplexAction(combatant, operation, { name, duration, actionId='complex' } = {}) {
   return queueCombatMutation(combatant.parent, async () => {
     if (!ownTurn(combatant, { allowComplex: operation !== "begin" })) return false;
     const data = getCombatantData(combatant);
     if (operation === "begin") {
       name = String(name ?? "").trim();
+      if(!['complex','reload'].includes(actionId))throw Error('Ungültige komplexe Handlung.');
       if (data.complexAction || !name || !isComplexActionDuration(duration)) return false;
+      // Reload modifiers affect the complete action once, not every eight-tick
+      // continuation. The committed total then uses the normal partial steps.
+      if(actionId==='reload')duration=Math.max(8,actionTickCost(duration,combatant.token,'reload'));
+      if(!isComplexActionDuration(duration))throw Error('Ungültige Gesamtdauer der komplexen Handlung.');
       const interval = Math.min(COMPLEX_ACTION_INTERVAL, duration);
-      await setCombatantData(combatant, { ...data, ticks: actionTickCost(interval, combatant.token, "complex"),
-        isWaiting: false, complexAction: duration > interval ? { name, duration, spent: interval } : null });
+      await setCombatantData(combatant, { ...data, ticks: actionId==='reload'?interval:actionTickCost(interval, combatant.token, actionId),
+        isWaiting: false, complexAction: duration > interval ? { name, duration, spent: interval,...(actionId==='reload'?{actionId}: {}) } : null });
       if (duration === interval) await announceComplexAction(combatant, name, "actionFinished");
     } else if (operation === "advance") {
       if (!data.complexAction) return false;
       const action = data.complexAction, interval = Math.min(COMPLEX_ACTION_INTERVAL, action.duration - action.spent);
       const spent = action.spent + interval;
-      await setCombatantData(combatant, { ...data, ticks: actionTickCost(interval, combatant.token, "complex"),
+      await setCombatantData(combatant, { ...data, ticks: action.actionId==='reload'?interval:actionTickCost(interval, combatant.token,"complex"),
         complexAction: spent < action.duration ? { ...action, spent } : null });
       if (spent === action.duration) await announceComplexAction(combatant, action.name, "actionFinished");
     } else if (operation === "cancel") {
@@ -90,8 +95,8 @@ async function requestComplexAction(combatant, operation, payload = {}) {
     return await requestAutomation("complexAction", combatant.uuid, { ...payload, operation });
   } finally { pendingUpdates.delete(combatant); }
 }
-export function beginComplexAction(combatant, { name, duration }) {
-  return requestComplexAction(combatant, "begin", { name, duration });
+export function beginComplexAction(combatant, { name, duration, actionId='complex' }) {
+  return requestComplexAction(combatant, "begin", { name, duration, actionId });
 }
 export function canAdvanceComplexAction(combatant) {
   return canManageComplexAction(combatant) && Boolean(getCombatantData(combatant).complexAction)

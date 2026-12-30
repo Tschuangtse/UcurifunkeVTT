@@ -65,7 +65,7 @@
                   {{#if data.container}}<span>{{data.container}}</span>{{/if}}
                   {{#if data.damage}}<span>{{data.damage}}</span>{{/if}}
                   {{#if data.reach}}<span>{{data.reach}}</span>{{/if}}
-                  {{#each tickFields}}<span>{{label}} {{ticks}} Ticks</span>{{/each}}
+                  {{#each tickFields}}{{#if base}}<span>Grundladezeit {{base}} Ticks</span>{{/if}}<span>{{label}} {{ticks}} Ticks</span>{{/each}}
                   {{#if data.protection}}<span>RS {{data.protection}}</span>{{/if}}
                 </small>
                 {{> keywordRows entries=keywords}}

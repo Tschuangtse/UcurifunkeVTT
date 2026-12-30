@@ -39,13 +39,13 @@ test("legacy extraction recognizes only standalone labels and preserves prose an
   assert.ok(creature.properties.includes("Eigene Wirkung."));
 });
 
-test("new ammunition keywords reduce reload times and disabled/empty/repeating states follow Pedipalpus", () => {
+test("all ranged weapons use the skill-based reload reduction regardless of ammunition keywords", () => {
   const weapon = { Name: "Leichte Armbrust", LoadingSpeed: 64, StandardLoadingSpeed: 64, UsedSkill: "Armbrüste", KeywordProperties: [keyword("weapon.ammunition")] };
   const read = row => convertCharacter({ ...source, RangedWeapons: [row] }).items[0].system;
   assert.equal(read(weapon).reload, 48);
-  assert.equal(read({ ...weapon, KeywordProperties: [] , SpecialProperties: "Munitionswaffe." }).reload, 64);
-  assert.equal(read({ ...weapon, KeywordProperties: [keyword("weapon.ammunition", { IsPresent: false })] }).reload, 64);
-  assert.equal(read({ ...weapon, KeywordProperties: [...weapon.KeywordProperties, keyword("weapon.repeating")] }).reload, 64);
+  assert.equal(read({ ...weapon, KeywordProperties: [] , SpecialProperties: "Munitionswaffe." }).reload, 48);
+  assert.equal(read({ ...weapon, KeywordProperties: [keyword("weapon.ammunition", { IsPresent: false })] }).reload, 48);
+  assert.equal(read({ ...weapon, KeywordProperties: [...weapon.KeywordProperties, keyword("weapon.repeating")] }).reload, 48);
   assert.equal(reloadFromKeywords(4, 4, 20, [keyword("weapon.ammunition"), keyword("weapon.repeating")]), 8);
   assert.equal(read({ Name: "Alt", LoadingSpeed: 64, UsedSkill: "Armbrüste", SpecialProperties: "Munitionswaffe." }).reload, 48);
 });

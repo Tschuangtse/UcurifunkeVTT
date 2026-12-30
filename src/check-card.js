@@ -98,6 +98,6 @@ export function renderCheckCard(check, dice, modifiers, result, confirmation) {
     ${detail}
     <footer><span>Qualität: <strong>${result.quality}</strong></span>
       <strong class="ucurifunke-card-outcome${result.success ? " is-success" : ""}">${outcome}</strong></footer>
-    ${check.exchange?.type==='attack'&&!result.success?'<p class="uq-attack-miss"><strong>Der Angriff verfehlte.</strong></p>':''}
+    ${check.exchange?.type==='attack'&&check.exchange.action!=='approach'&&!result.success?'<p class="uq-attack-miss"><strong>Der Angriff verfehlte.</strong></p>':''}
   </article>`;
 }

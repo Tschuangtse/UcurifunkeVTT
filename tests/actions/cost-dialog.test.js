@@ -5,7 +5,7 @@ import { ACTIONS } from "../../src/actions/actions.js";
 
 // Minimal DOM double: retain attributes so the Foundry V14 content contract is enforced.
 class Element {
-  constructor(tag) { this.tagName = tag.toUpperCase(); this.attributes = new Map(); this.children = []; }
+  constructor(tag) { this.tagName = tag.toUpperCase(); this.attributes = new Map(); this.children = []; this.dataset={}; }
   set className(value) { this.attributes.set("class", value); }
   setAttribute(name, value) { this.attributes.set(name, value); }
   append(...children) { this.children.push(...children); }
@@ -24,12 +24,13 @@ test("every variable action supplies an attribute-free outer div to DialogV2", a
     const input = flatten(config.content).find(node => node.tagName === "INPUT");
     assert.ok(input);
     assert.equal(input.type, "number");
-    assert.equal(input.min, "0");
-    assert.equal(input.max, "32");
+    const reload=config.window.title.startsWith('Nachladen');
+    assert.equal(input.min, reload?"8":"0");
+    assert.equal(input.max, reload?"1000000":"32");
     assert.equal(input.step, "1");
     assert.equal(input.value, "8");
     inputs.push(input);
-    for (const cost of ["0", "8", "32"]) {
+    for (const cost of reload?["8","32","64"]:["0", "8", "32"]) {
       input.value = cost;
       input.reportValidity = () => true;
       const button = { form: { elements: { namedItem: () => input } } };
@@ -39,7 +40,8 @@ test("every variable action supplies an attribute-free outer div to DialogV2", a
   } } } } };
   for (const action of ACTIONS.values()) {
     if (action.ticks !== null) continue;
-    assert.equal(await requestCost(action, { combatant: { name: "Alrike" }, token: {} }), 8);
+    const actor={items:[{id:'bow',name:'Bogen',type:'weapon',system:{group:'Fernkampf',carried:true,reload:32}}]};
+    assert.equal(await requestCost(action, { combatant: { name: "Alrike",...(action.id==='reload'?{actor}:{}) }, token: {} }), 8);
   }
   assert.equal(inputs.length, 7);
 });

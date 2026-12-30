@@ -80,7 +80,7 @@ export function canRespond(message) {
   return { attack, token, defender, attacker,sourceToken:attack.attackerToken?foundry.utils.fromUuidSync(attack.attackerToken):attacker?.token, defense, intervened, damage,
     damageRule:attack.secretAttack?(message.getFlag('ucurifunke','hiddenResolution')??exchangeData(message).hiddenResolution)?.rule??{scale:0}:incomingDamage({attack,defense,attacker,defender}),
     claim: message.getFlag("ucurifunke", "defenseClaim"),
-    canDefend: Boolean(token && !attack.successOnly && !message.blind && !message.whisper.length) };
+    canDefend: Boolean(token && !attack.successOnly && !message.blind && !message.whisper.length&&(attack.action!=='approach'||parryChecks(defender).length)) };
 }
 
 export function allowed(state, action) {
@@ -89,7 +89,7 @@ export function allowed(state, action) {
   if (action === "dodge") return state.attack.action !== "approach" && state.canDefend && !state.damage && !state.defense && state.attack.mode === "AT" && (state.attack.secretAttack||Number.isInteger(state.attack.quality))
     && Boolean(dodgeCheck(state.defender)) && Boolean(reactionCombatant(state.token))
     && (game.user.isGM || state.defender.isOwner);
-  if (action === "parry" || action === "skip") return state.canDefend && !state.damage && !state.defense && (game.user.isGM || state.defender.isOwner);
+  if (action === "parry" || action === "skip") return (action!=='skip'||state.attack.action!=='approach')&&state.canDefend && !state.damage && !state.defense && (game.user.isGM || state.defender.isOwner);
   return action === "damage" && state.attack.action !== "approach" && (state.damageRule?.scale??(!state.defense?.success?1:0))>0 && !state.attack.profile?.noDamage && !state.intervened && !state.damage
     && (!state.canDefend || Boolean(state.defense))
     && (game.user.isGM || state.attacker?.isOwner);
@@ -146,6 +146,7 @@ export async function offerDefense(message) {
   try {
     const choices = [["parry", "Parade würfeln", "shield-halved"], ["dodge", "Ausweichen", "person-running"], ["skip", "Auf Abwehr verzichten", "ban"]]
       .filter(([action]) => allowed(state, action) && (action==='skip'||!(state.token.getFlag('ucurifunke','effects')??[]).some(e=>e.blocks?.some(b=>['all','defensive'].includes(b)))) && (action !== "parry" || parryChecks(state.defender).length));
+    if(!choices.length)return;
     const action = await foundry.applications.api.DialogV2.wait({
       classes: [...SYSTEM_DIALOG_CLASSES, "uq-defense-choice"], window: { title: "Angriff auf " + state.token.name },
       position: { width: 520 }, modal: false, rejectClose: false,
@@ -311,6 +312,7 @@ function addActions(message, html) {
   card.querySelector(".ucurifunke-exchange")?.remove();
   const state = canRespond(message);
   if (!state) return;
+  if(state.attack.action==='approach'&&message.getFlag('ucurifunke','approachResult'))return;
   const choices = [["damage", "Schaden würfeln"]]
     .filter(([action]) => allowed(state, action));
   if (!choices.length && !state.defense && !state.intervened && !defenseOpen(state)) return;

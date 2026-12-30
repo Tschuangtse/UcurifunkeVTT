@@ -37,10 +37,10 @@ export async function postAttackSequence(actor,check,modifiers,{targets=[],weapo
     const original=currentWeapon&&currentWeapon!==weapon?{...weaponCheck(actor,currentWeapon,check.mode),sourceToken:check.sourceToken,actionId:check.actionId,reactive:check.reactive,reactionTicks:check.reactionTicks}:check;
     let prepared=applyCombatOptions(actor,{...original,secondaryAttack:repeat>0&&baseProfile?.selected.some(m=>m.id==='doppel')},modifiers.combat,{target});
     if(!skipConditions)prepared=applyConditionEffects(actor,prepared,modifiers.conditionSituation);
-    const p=prepared.combatProfile??{};
+    const p={...(prepared.combatProfile??{}),...(check.actionId==='approach'?{noDamage:true}:{})};
     const range=Number.parseFloat(currentWeapon?.system.reach),distance=p.ranged?.distance??0;
     if(check.mode==='FK'&&range>0&&distance>range){if(distance>range*1.5)p.fixedDamage=0;else p.damageAdd-=Math.ceil((distance-range)/(range/10)-1e-9);}
-    const formula=maneuverDamage(currentWeapon?weaponDamage(actor,currentWeapon):damage??'',p);
+    const formula=check.actionId==='approach'?'':maneuverDamage(currentWeapon?weaponDamage(actor,currentWeapon):damage??'',p);
     let linked=linkAttack(actor,prepared,target?{uuid:target.uuid,name:target.name}:null,formula,index===0&&repeat===0?bookedTicks:0);
     const source=check.sourceToken??actor.token??globalThis.canvas?.tokens?.controlled?.find(t=>t.actor?.id===actor.id)?.document;
     const crowdTargets=target&&source?[...target.parent.tokens].filter(t=>t.id!==target.id&&t.id!==source.id&&!t.hidden&&t.actor&&Math.max(Math.abs(t.x-target.x),Math.abs(t.y-target.y))<=2*target.parent.grid.size).map(t=>t.uuid):[];

@@ -17,9 +17,10 @@ function row(kind,source,index,groups){
  if(["weapons","armors","equipment"].includes(kind)){
   const s=source.system??{};
   fields=text("Name","name",source.name,true)+(kind==="weapons"?select("Bereich","group",s.group??"Nahkampf",["Nahkampf","Nebenhand","Fernkampf"]):kind==="equipment"?text("Bereich","group",s.group||"Gegenstand"):"")+num("Anzahl","quantity",s.quantity??1,{min:0})+num("Gewicht","weight",s.weight??0,{min:0,step:"any"});
-  if(kind==="weapons")fields+=num("AT / FK (gesamt)","attack",s.attack,{optional:true})+num("PA (gesamt)","parry",s.parry,{optional:true})+num("Angriff (Ticks)","speed",s.speed??8,{min:0})+num("Parade (Ticks)","parryTicks",s.parryTicks??4,{min:0})+num("Laden (Ticks)","reload",s.reload,{min:0,optional:true})+num("BE-Toleranz","mobilityTolerance",s.mobilityTolerance??0,{min:0})+`<label>Schaden<input data-field="damage" value="${esc(s.damage??"")}" placeholder="2W6+4"></label><label>Reichweite / Distanzklasse<input data-field="reach" value="${esc(s.reach??"")}"></label>`+check("AT / PA sind fertige Probenwerte","preparedCheck",s.preparedCheck??true);
+  if(kind==="weapons")fields+=num("AT / FK (gesamt)","attack",s.attack,{optional:true})+num("PA (gesamt)","parry",s.parry,{optional:true})+num("Angriff (Ticks)","speed",s.speed??8,{min:0})+num("Parade (Ticks)","parryTicks",s.parryTicks??4,{min:0})+num("Grundladezeit (Ticks)","reload",s.loadingSpeed??s.reload,{min:0,optional:true})+num("BE-Toleranz","mobilityTolerance",s.mobilityTolerance??0,{min:0})+`<label>Schaden<input data-field="damage" value="${esc(s.damage??"")}" placeholder="2W6+4"></label><label>Reichweite / Distanzklasse<input data-field="reach" value="${esc(s.reach??"")}"></label>`+check("AT / PA sind fertige Probenwerte","preparedCheck",s.preparedCheck??true);
   if(kind==="armors")fields+=num("Rüstungsschutz","protection",s.protection??0,{min:0})+num("Beeinträchtigung","mobilityPenalty",s.mobilityPenalty??0,{min:0})+check("Angelegt","equipped",s.equipped);
   if(kind==="weapons")fields+=`<label>TP/KK<input data-field="tpKk" value="${esc(s.tpKk??"")}" placeholder="14/2"></label>`+check("Schaden enthält den Attributbonus bereits / manueller Endwert","damageIncludesAttributeBonus",s.damageIncludesAttributeBonus??true);
+  if(kind==="weapons")fields+=`<label>Kampftechnik / Fernkampffertigkeit<input data-field="technique" value="${esc(s.technique??"")}" placeholder="z. B. Bögen"></label>`;
   fields+=check("Dabei","carried",s.carried??true)+textarea("Beschreibung","description",s.description??"")+textarea("Zusätzliche Besonderheiten (Freitext)","properties",s.properties??"");
   fields+=keywordEditor(keywordScope(kind==="armors"?"Rüstung":s.group??(kind==="weapons"?"Nahkampf":"Gegenstand")),s.keywordProperties);
  }
@@ -58,9 +59,10 @@ export async function openManualEditor(actor){
   const itemElements=[...root.querySelectorAll('[data-manual-kind="weapons"]'),...root.querySelectorAll('[data-manual-kind="armors"]'),...root.querySelectorAll('[data-manual-kind="equipment"]')];
   const items=itemChanges.map(({previous,index,type,name,...system},i)=>{
    const keywordProperties=readKeywordEditor(itemElements[i].querySelector("[data-keyword-scope]"));
-   if(type==="weapon"&&previous?.system.loadingSpeed!=null&&system.reload===previous.system.reload&&JSON.stringify(keywordProperties)!==JSON.stringify(previous.system.keywordProperties)){
-    const skill=skills.find(row=>row.group==="Fernkampf"&&row.name===previous.system.technique)?.value??0;
-    system.reload=reloadFromKeywords(previous.system.loadingSpeed,previous.system.standardLoadingSpeed,skill,keywordProperties);
+   if(type==="weapon"&&system.group==='Fernkampf'&&system.reload!=null){
+    const skill=skills.find(row=>row.group==="Fernkampf"&&row.name===system.technique)?.value??0;
+    system.loadingSpeed=system.reload;system.standardLoadingSpeed=system.reload;
+    system.reload=reloadFromKeywords(system.loadingSpeed,system.standardLoadingSpeed,skill,keywordProperties);
    }
    return{...previous,type,name,system:{...previous?.system,...system,keywordVersion:1,keywordProperties}};
   });

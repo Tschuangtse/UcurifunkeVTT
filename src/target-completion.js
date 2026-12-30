@@ -29,26 +29,38 @@ export function attackComplete(message,messages,stateFor=canRespond,seen=new Set
 }
 
 const batches=new Map(),finished=new Set();
-function track(message){
+export function trackTargetAttack(message){
   const e=exchange(message);
   if(e?.type!=='attack'||message.blind||message.whisper?.length||e.initiator!==game.user.id||e.counterOf||finished.has(message.id))return;
   const key=e.batch??message.id;
   const batch=batches.get(key)??{ids:new Set(),targets:new Set([...game.user.targets].map(t=>t.document.uuid)),parts:e.parts??1};
   batch.ids.add(message.id);batch.parts=Math.max(batch.parts,e.parts??1);batches.set(key,batch);
 }
+function releaseBatch(batch){
+  if(retainTargetSelection())return;
+  for(const target of [...game.user.targets])if(batch.targets.has(target.document.uuid)&&![...batches.values()].some(other=>other.targets.has(target.document.uuid)))target.setTarget(false);
+}
+export function forgetTargetMessage(message){
+  for(const[key,batch]of batches)if(batch.ids.delete(message.id)){
+    batch.parts=Math.max(0,batch.parts-1);
+    if(!batch.ids.size){batches.delete(key);releaseBatch(batch);}
+  }
+  finished.delete(message.id);
+  finishTargetSelections();
+}
 export function finishTargetSelections(){
   for(const[key,batch]of batches){
     const roots=[...batch.ids].map(id=>game.messages.get(id)).filter(Boolean);
     if(roots.length<batch.parts||!roots.every(m=>attackComplete(m,game.messages)))continue;
     batches.delete(key);for(const id of batch.ids)finished.add(id);
-    if(retainTargetSelection())continue;
-    for(const target of [...game.user.targets])if(batch.targets.has(target.document.uuid)&&![...batches.values()].some(other=>other.targets.has(target.document.uuid)))target.setTarget(false);
+    releaseBatch(batch);
   }
 }
-globalThis.Hooks?.on('createChatMessage',message=>{track(message);finishTargetSelections();});
+globalThis.Hooks?.on('createChatMessage',message=>{trackTargetAttack(message);finishTargetSelections();});
+globalThis.Hooks?.on('deleteChatMessage',forgetTargetMessage);
 globalThis.Hooks?.on('updateChatMessage',()=>finishTargetSelections());
 globalThis.Hooks?.on('ucurifunkeExchangeUpdated',()=>finishTargetSelections());
 globalThis.Hooks?.once('ready',()=>{
-  for(const message of game.messages){const e=exchange(message);if(e?.type==='attack'&&!attackComplete(message,game.messages))track(message);}
+  for(const message of game.messages){const e=exchange(message);if(e?.type==='attack'&&!attackComplete(message,game.messages))trackTargetAttack(message);}
   finishTargetSelections();
 });

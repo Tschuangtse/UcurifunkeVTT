@@ -88,7 +88,13 @@ html[data-ucurifunke-design]:not([data-ucurifunke-design="standard"]) .ucurifunk
 .ucurifunke-energy-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, 45%); align-items: center; gap: .5rem; }
 .ucurifunke-energy-dialog output { font-weight: 700; }
 .ucurifunke-energy-table { overflow-x: auto; }
-.ucurifunke-energy-table input { min-width: 4.5rem; }
+.ucurifunke-energy-table input { min-width: 4.5rem; border:1px solid var(--uc-line,#9a8b7b); border-radius:3px; padding:.2rem .35rem; }
+.ucurifunke-energy-table table { width:100%; border-collapse:collapse; color:var(--uc-ink,#fff0d4); background:var(--uc-field,#29232d); border:1px solid var(--uc-line,#9a8b7b); }
+.ucurifunke-energy-table :is(th,td) { color:var(--uc-ink,#fff0d4); text-shadow:none; padding:.45rem; border-bottom:1px solid var(--uc-line,#9a8b7b); }
+.ucurifunke-energy-table thead { background:var(--uc-panel,#44394a); color:var(--uc-ink,#fff0d4); border:0; }
+.ucurifunke-energy-table tbody tr { background:var(--uc-field,#29232d); }
+.ucurifunke-energy-table tbody tr:nth-child(even) { background:var(--uc-panel,#44394a); }
+.ucurifunke-energy-table tbody tr:hover { background:var(--uc-hover,#44394a); }
 .ucurifunke-energy-dialog [hidden] { display: none !important; }
 .ucurifunke-character-header {
   display: flex;

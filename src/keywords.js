@@ -69,8 +69,8 @@ export function attributeDamageBonus(tpKk, attributes, finesse) {
   return Math.max(0, Math.trunc((stat - Number(match[1])) / Number(match[2])));
 }
 export function reloadFromKeywords(loading, standard, skill, keywords) {
+  // Keep the import API; the revised rule applies to every ranged weapon and
+  // always subtracts eighths of its base reload time, independent of keywords.
   if (loading == null) return null;
-  if (!hasKeyword(keywords, "weapon.ammunition")) return loading;
-  if (hasKeyword(keywords, "weapon.repeating")) return Math.max(8, loading);
-  return Math.max(8, Math.ceil(loading - (standard ?? loading) * Math.floor(Math.max(0, skill) / 5) / 8));
+  return Math.max(8, Math.round(loading * (1 - Math.floor(Math.max(0, skill) / 5) / 8)));
 }

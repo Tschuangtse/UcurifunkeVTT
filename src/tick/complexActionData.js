@@ -10,5 +10,5 @@ export function normalizeComplexAction(value) {
   const { duration, spent } = value;
   if (!name || !isComplexActionDuration(duration) || !Number.isSafeInteger(spent) || spent < 1
     || spent >= duration) return null;
-  return { name, duration, spent };
+  return { name, duration, spent,...(value.actionId==='reload'?{actionId:'reload'}:{}) };
 }

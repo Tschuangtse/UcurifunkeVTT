@@ -19,6 +19,8 @@ import "./token-radial.js";
 import "./keyword-migration.js";
 import "./combat-marker-default.js";
 import "./defeat.js";
+import "./wound-pain.js";
+import "./movement-trails.js";
 import "./damage-workflow.js";
 import "./combat-resolution.js";
 import "./hidden-combat.js";

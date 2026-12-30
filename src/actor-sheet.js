@@ -131,7 +131,7 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
         attack: weapon && Number.isInteger(item.system.attack),
         parry: weapon && Number.isInteger(item.system.parry),
         attackMode: item.system.group === "Fernkampf" ? "FK" : "AT",
-        tickFields: weapon ? weaponTickFields(item).map(field => ({
+        tickFields: weapon ? weaponTickFields(item,this.actor).map(field => ({
           ...field, ticks: effectiveTicks(this.actor, field.action, item.id, field.source)
         })) : []
       };
@@ -328,12 +328,12 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
     if (!this.isEditable || !this.actor.isOwner) return;
     const item = this.actor.items.get(target.dataset.item);
     if (item?.type !== "weapon") return;
-    const fields = weaponTickFields(item);
+    const fields = weaponTickFields(item,this.actor);
     const content = document.createElement("div");
     for (const { action, label, source } of fields) {
       const row = document.createElement("div");
       row.className = "uqca-tick-field";
-      row.innerHTML = `<label>${label} <input type="number" name="${action}" min="0" max="32" step="1" required
+      row.innerHTML = `<label>${label} <input type="number" name="${action}" min="${action==='reload'?8:0}" max="${action==='reload'?1000000:32}" step="1" required
         value="${effectiveTicks(this.actor, action, item.id, source)}"></label>
         <button type="button" data-reset="${action}" data-source="${source}">Zurücksetzen</button>`;
       content.append(row);
@@ -355,7 +355,7 @@ export class CharacterSheet extends api.HandlebarsApplicationMixin(sheets.ActorS
       const patch = {};
       for (const { action, source } of fields) {
         const ticks = Number(result[action]);
-        if (result[action] === "" || !Number.isInteger(ticks) || ticks < 0 || ticks > 32) throw new Error("Bitte ganze Tickkosten von 0 bis 32 eingeben.");
+        if (result[action] === "" || !Number.isInteger(ticks) || ticks < (action==='reload'?8:0) || ticks > (action==='reload'?1000000:32)) throw new Error("Bitte gültige ganze Tickkosten eingeben.");
         Object.assign(patch, tickOverridePatch(this.actor, action, item.id, ticks, source));
       }
       if (Object.keys(patch).length) await this.actor.update(patch);

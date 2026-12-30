@@ -48,11 +48,11 @@ export const LEGACY_ACTIONS = new Map([
 ]);
 export const VARIABLE_COST = Object.freeze({ min: 0, max: 32, default: 8 });
 
-export function parseCost(value) {
+export function parseCost(value, {min=VARIABLE_COST.min,max=VARIABLE_COST.max}={}) {
   if (value === null || value === undefined || String(value).trim() === "") throw new Error("Bitte eine ganze Tickzahl von 0 bis 32 eingeben.");
   const number = Number(value);
-  if (!Number.isInteger(number) || number < VARIABLE_COST.min || number > VARIABLE_COST.max) {
-    throw new Error("Bitte eine ganze Tickzahl von 0 bis 32 eingeben.");
+  if (!Number.isInteger(number) || number < min || number > max) {
+    throw new Error(`Bitte eine ganze Tickzahl von ${min} bis ${max} eingeben.`);
   }
   return number;
 }

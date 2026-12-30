@@ -68,6 +68,29 @@ test("beginning an action costs eight ticks and preserves the other combatant da
   assert.deepEqual(getCombatantData(actor).complexAction, { name: "Reload crossbow", duration: 32, spent: 8 });
   assert.equal(await beginComplexAction(actor, { name: "Replace action", duration: 16 }), false);
 });
+test('a 28 tick reload uses 8 + 8 + 8 + 4 ticks and keeps its reload identity',async()=>{
+  const {actor,other,messages}=fixture();
+  assert.equal(await beginComplexAction(actor,{name:'Nachladen · Langbogen',duration:28,actionId:'reload'}),true);
+  assert.deepEqual(getCombatantData(actor).complexAction,{name:'Nachladen · Langbogen',duration:28,spent:8,actionId:'reload'});
+  for(const [spent,ticks]of[[16,8],[24,8],[28,4]]){
+    await setTicks(other,8);await normalizeTicks();
+    assert.equal(await advanceComplexAction(actor),true);assert.equal(getCombatantData(actor).ticks,ticks);
+    if(spent<28)assert.equal(getCombatantData(actor).complexAction.actionId,'reload');
+  }
+  assert.equal(getCombatantData(actor).complexAction,null);assert.equal(messages.length,1);
+});
+test('reload tick effects apply to the total once instead of once per continuation',async()=>{
+  const {actor,other}=fixture();
+  actor.token={getFlag:()=>[{kind:'continuous',permanent:true,changes:[{target:'actionTicks',mode:'add',value:2,filterType:'actionId',filterValue:'reload'}]}]};
+  await beginComplexAction(actor,{name:'Nachladen',duration:28,actionId:'reload'});
+  assert.equal(getCombatantData(actor).complexAction.duration,30);assert.equal(getCombatantData(actor).ticks,8);
+  for(const ticks of [8,8,6]){await setTicks(other,8);await normalizeTicks();assert.equal(await advanceComplexAction(actor),true);assert.equal(getCombatantData(actor).ticks,ticks);}
+  assert.equal(getCombatantData(actor).complexAction,null);
+});
+test('a reload cannot fall below eight ticks even after continuous modifiers',async()=>{
+  const {actor}=fixture();actor.token={getFlag:()=>[{kind:'continuous',permanent:true,changes:[{target:'actionTicks',mode:'add',value:-100,filterType:'actionId',filterValue:'reload'}]}]};
+  await beginComplexAction(actor,{name:'Nachladen',duration:28,actionId:'reload'});assert.equal(getCombatantData(actor).ticks,8);assert.equal(getCombatantData(actor).complexAction,null);
+});
 
 test("a full 32 tick action completes immediately when the last interval is committed", async () => {
   const { actor, other, combat, messages } = fixture({ started: true });

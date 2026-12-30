@@ -65,6 +65,17 @@ registerAutomation('attackEffects',async({document:message})=>{
     if(!attack.success&&!attack.critical&&p.jump&&source)await source.actor.toggleStatusEffect('kneeling',{active:true});
     await message.setFlag('ucurifunke','maneuverStarted',true);
   }
+  if(attack.action==='approach'){
+    if(message.getFlag('ucurifunke','approachResult'))return;
+    const state=canRespond(message);
+    if(attack.success&&(state?.canDefend&&!state.defense||state?.defense?.hiddenComparisonPending))return;
+    const hit=Boolean(attack.success&&(!state?.canDefend||combatOutcome(attack,state.defense)));
+    const target=attack.target&&await fromUuid(attack.target),name=source?.name??actor?.name??'Der Akteur',other=target?.name??'das Ziel';
+    const text=hit?`${name} nähert sich erfolgreich an ${other} an.`:`Das Annähern von ${name} an ${other} wurde verhindert.`;
+    await message.update({'flags.ucurifunke.approachResult':{success:hit,text},'flags.ucurifunke.maneuverResolved':true,
+      content:message.content.replace('</article>',`<p class="uq-approach-result">${esc(text)}</p></article>`)});
+    return;
+  }
   if(!attack.success&&!attack.critical)return;
   const state=canRespond(message);if(!state||state.canDefend&&!state.defense&&!state.intervened)return;
   if(state.defense?.hiddenComparisonPending)return;
